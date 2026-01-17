@@ -1,0 +1,102 @@
+from datetime import datetime
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, JSON, ForeignKey
+from sqlalchemy.orm import sessionmaker, relationship, declarative_base
+import os
+
+# ============ НАСТРОЙКА БД (SQLite) ============
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///coffee_db.sqlite")
+
+engine = create_engine(DATABASE_URL, echo=False)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+
+# ============ МОДЕЛИ ============
+
+class Location(Base):
+    """Локация кофейни"""
+    __tablename__ = "locations"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, index=True)
+    address = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    
+    reports = relationship("CleaningReport", back_populates="location", cascade="all, delete-orphan")
+    
+    def __repr__(self):
+        return f"<Location: {self.name}>"
+
+
+class CleaningReport(Base):
+    """Отчет об уборке"""
+    __tablename__ = "cleaning_reports"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, index=True)
+    location_id = Column(Integer, ForeignKey("locations.id"), index=True)
+    
+    # Время
+    start_time = Column(DateTime, nullable=True)
+    end_time = Column(DateTime, nullable=True)
+    
+    # Фотографии
+    point_photo_before = Column(String(255), nullable=True)
+    point_photo_after = Column(String(255), nullable=True)
+    machine_inside_before = Column(String(255), nullable=True)
+    machine_inside_after = Column(String(255), nullable=True)
+    
+    # Расходы
+    supplies = Column(JSON, nullable=True)
+    supply_costs = Column(JSON, nullable=True)
+    total_cost = Column(Float, default=0.0)
+    
+    # Оценка
+    cleanliness_rating = Column(String(50), nullable=True)
+    
+    # Служебные
+    created_at = Column(DateTime, default=datetime.now, index=True)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    location = relationship("Location", back_populates="reports")
+    
+    def __repr__(self):
+        return f"<Report #{self.id}>"
+
+
+# ============ ИНИЦИАЛИЗАЦИЯ ============
+
+def init_db():
+    """Создать таблицы и добавить локации"""
+    print("🔧 Создание таблиц в SQLite...")
+    
+    Base.metadata.create_all(bind=engine)
+    print("✅ Таблицы созданы!")
+    
+    db = SessionLocal()
+    try:
+        locations_count = db.query(Location).count()
+        if locations_count == 0:
+            print("📍 Добавление локаций...")
+            locations = [
+                Location(name="Восстания 104", address="ул. Восстания, 104"),
+                Location(name="Достоевского 63", address="ул. Достоевского, 63"),
+                Location(name="Фучика 68", address="ул. Фучика, 68"),
+                Location(name="П. Лумумбы 47/1", address="П. Лумумбы 47/1"),
+                Location(name="КСК", address=""),
+                Location(name="Халтурина 8А", address="ул. Халтурина, 8А"),
+            ]
+            db.add_all(locations)
+            db.commit()
+            print(f"✅ Добавлено {len(locations)} локаций!")
+        else:
+            print(f"ℹ️ Уже есть {locations_count} локаций")
+    except Exception as e:
+        print(f"❌ Ошибка: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    init_db()
