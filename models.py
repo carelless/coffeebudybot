@@ -4,11 +4,24 @@ from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 import os
 
 # ============ НАСТРОЙКА БД (SQLite) ============
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///coffee_db.sqlite")
+Base = declarative_base()
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+default_sqlite_local = f"sqlite:///{os.path.join(BASE_DIR, 'coffee_db.sqlite')}"
+default_sqlite_amvera = "sqlite:////data/coffee_db.sqlite"
+
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("DB_URL") or os.getenv("DB_PATH")
+if not DATABASE_URL:
+    if os.getenv("AMVERA", "0") == "1":
+        DATABASE_URL = default_sqlite_amvera
+    else:
+        DATABASE_URL = default_sqlite_local
 
 engine = create_engine(DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+
+
 
 
 # ============ МОДЕЛИ ============

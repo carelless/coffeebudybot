@@ -33,11 +33,18 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 
+from dotenv import load_dotenv
+import os
 
 load_dotenv()
 
-API_TOKEN = "8220477423:AAF7eEZPnjqG1OnVrfN8srghSnZ1OWxzeWM"
-ADMIN_CHAT_ID = 338256383
+API_TOKEN = os.getenv("8220477423:AAF7eEZPnjqG1OnVrfN8srghSnZ1OWxzeWM")          # строка
+ADMIN_CHAT_ID = int(os.getenv("338256383", "0"))  # число
+
+if not API_TOKEN:
+    raise RuntimeError("API_TOKEN is not set")
+if not ADMIN_CHAT_ID:
+    raise RuntimeError("ADMIN_CHAT_ID is not set")
 
 # --- СЕБЕСТОИМОСТЬ ЗА ЕДИНИЦУ ---
 
@@ -154,10 +161,11 @@ async def save_photo_locally(bot: Bot, file_id: str, prefix: str, location: str)
 
     return str(file_path)
 
-from logging.handlers import RotatingFileHandler
+if os.getenv("ENABLE_FILE_LOG", "0") == "1":
+    from logging.handlers import RotatingFileHandler
+    handler = RotatingFileHandler("bot.log", maxBytes=1_000_000, backupCount=5)
+    logging.getLogger().addHandler(handler)
 
-handler = RotatingFileHandler("bot.log", maxBytes=1_000_000, backupCount=5)
-logging.getLogger().addHandler(handler)
 
 dp = Dispatcher()
  
