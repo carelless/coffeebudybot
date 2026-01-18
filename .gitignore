@@ -1,0 +1,10 @@
+.env
+coffee_db.sqlite
+*.log
+*.jpg
+!photos/
+!photos/**
+__pycache__/
+*.pyc
+venv/
+.venv/
