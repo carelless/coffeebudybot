@@ -224,18 +224,6 @@
   За последние 30 дней отчётов нет.
 </p>
 {% endif %}
-
-                            </td>
-                            <td class="cost-value">{{ "%.2f"|format(report.total_cost or 0) }}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <p style="color:#888; text-align:center; padding:40px;">Нет отчетов за последние 30 дней.</p>
-            {% endif %}
-        </div>
-
         <!-- LOCATIONS -->
         {% for location in locations %}
             <div id="tab-loc-{{ loop.index }}" class="tab-content">
