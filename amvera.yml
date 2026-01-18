@@ -1,9 +1,9 @@
 meta:
   environment: python
-  toolchain:
-    name: pip
-    version: 3.12
+toolchain:
+  name: pip
 
 run:
-  scriptName: bot.py
-  persistenceMount: /data
+  scriptName: bot.py        # если точка входа для бота
+  containerPort: 80         # Flask слушает 80
+
