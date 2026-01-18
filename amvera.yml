@@ -1,6 +1,15 @@
+---
+version: null
 meta:
   environment: python
-  toolchain: pip
+  toolchain:
+    name: pip
+    version: 3.11
+build:
+  requirementsPath: requirements.txt
+  useCache: true
 run:
-  scriptName: bot.py
+  persistenceMount: /data
+  scriptName: app.py
   containerPort: 80
+serviceType: compute
