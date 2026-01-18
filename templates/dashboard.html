@@ -186,50 +186,128 @@
 
             {% if recentreports %}
 <table>
-  <thead>
-    <tr>
-      <th>ID отчёта</th>
-      <th>Локация</th>
-      <th>Дата</th>
-      <th>Время</th>
-      <th>Пользователь (user_id)</th>
-      <th>Затраты, ₽</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for report in recentreports %}
-    <tr>
-      <td><strong>{{ report.id }}</strong></td>
-      <td>
-        <span class="badge badge-info">
-          {{ report.location.name if report.location else "-" }}
-        </span>
-      </td>
-      <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
-      <td>
-        {% if report.start_time and report.end_time %}
-          {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
-        {% else %}
-          -
-        {% endif %}
-      </td>
-      <td>{{ report.user_id or "-" }}</td>
-      <td class="cost-value">{{ "%.2f"|format(report.total_cost or 0) }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
+  <table class="data-table">
+    <thead>
+        <tr>
+            <th>ID отчёта</th>
+            <th>Локация</th>
+            <th>Дата</th>
+            <th>Время</th>
+            <th>Пользователь (user_id)</th>
+            <th>Затраты, ₽</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for report in recentreports %}
+        <tr>
+            <td>{{ report.id }}</td>
+            <td>{{ report.location.name if report.location else "-" }}</td>
+            <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+            <td>
+                {% if report.start_time and report.end_time %}
+                    {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>{{ report.user_id or "-" }}</td>
+            <td>{{ "%.2f"|format(report.total_cost or 0) }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
 </table>
-{% else %}
-<p style="color: #888; text-align: center; padding: 40px 30px;">
-  За последние 30 дней отчётов нет.
+<p class="no-data" style="margin-top:10px;">
+    {% if reportcount == 0 %}
+        За последние 30 дней отчётов нет.
+    {% endif %}
 </p>
-{% endif %}
         <!-- LOCATIONS -->
-        {% for location in locations %}
-    <div id="tab-loc-{{ loop.index }}" class="tab-content">
-        <div class="location-header">
-            <h2 class="location-title">📍 {{ location.name }}</h2>
-        </div>
+        <div class="tabs">
+    <button class="tab-link active" onclick="openTab(event, 'tab-overview')">📍 Обзор</button>
+    {% for location in locations %}
+        <button class="tab-link" onclick="openTab(event, 'tab-loc-{{ loop.index }}')">
+            {{ location.name }}
+        </button>
+    {% endfor %}
+</div>
+
+<div id="tab-overview" class="tab-content active">
+    <!-- тут остаётся твой блок с метриками и таблицей последних отчётов (из пункта 1) -->
+</div>
+
+{% for location in locations %}
+<div id="tab-loc-{{ loop.index }}" class="tab-content">
+    <div class="location-header">
+        <h2 class="location-title">📍 {{ location.name }}</h2>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom:30px;">
+        {% for stat in locationstats %}
+            {% if stat.location == location.name %}
+                <div class="stat-card">
+                    <div class="stat-label">Всего отчётов</div>
+                    <div class="stat-value">{{ stat.total_reports }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Всего затрат</div>
+                    <div class="stat-value">{{ "%.2f"|format(stat.total_cost) }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Средние затраты</div>
+                    <div class="stat-value">{{ "%.2f"|format(stat.avg_cost) }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Мин / Макс</div>
+                    <div class="stat-value" style="font-size:20px;">
+                        {{ "%.2f"|format(stat.min_cost) }} / {{ "%.2f"|format(stat.max_cost) }}
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="location-section">
+        <h3>📦 Расходы по ингредиентам за {{ currentyear }} год</h3>
+        {% set monthly = monthlybylocation.get(location.name) %}
+        {% if monthly %}
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Ингредиент</th>
+                            {% for month in range(1, 13) %}
+                                <th>{{ "%02d"|format(month) }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item_name in monthly.unique_items %}
+                        <tr>
+                            <td>{{ item_name }}</td>
+                            {% for month in range(1, 13) %}
+                                {% set qty = monthly.monthly_quantities.get(month, {}).get(item_name, 0) %}
+                                {% set cost = monthly.monthly_costs.get(month, {}).get(item_name, 0) %}
+                                <td>
+                                    {% if qty or cost %}
+                                        {{ qty }} / {{ "%.2f"|format(cost) }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <p class="no-data">Формат: количество / ₽</p>
+            </div>
+        {% else %}
+            <p class="no-data">Нет данных по расходам для этой локации.</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+
 
         <pre style="color:#fff; background:#0005; padding:10px; font-size:12px;">
 location.name = {{ location.name }}
