@@ -1,0 +1,7 @@
+.env
+*.sqlite
+bot.log
+photos/
+__pycache__/
+.vscode/
+.venv/
