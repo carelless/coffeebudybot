@@ -12,7 +12,13 @@ body {
     background-repeat: repeat;
     background-size: 260px 260px;
     background-attachment: fixed;
-    color: #222;
+    color: #2b2118;
+}
+.header-subtitle,
+.metric-hint,
+.stat-label,
+.no-data {
+    color: #7a6351;
 }
         .container {
             max-width: 1200px;
@@ -20,15 +26,11 @@ body {
             padding: 20px 20px 40px 20px;
         }
         .header-card {
-            background: #fff;
-            border-radius: 16px;
-            padding: 20px 24px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
+    background: #fdf6ee;              /* тёплый светлый фон */
+    border-radius: 16px;
+    padding: 20px 24px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+}
         .header-title {
             font-size: 26px;
             font-weight: 700;
@@ -39,7 +41,6 @@ body {
         .header-subtitle {
             margin-top: 4px;
             font-size: 14px;
-            color: #777;
         }
         .date-badge {
             padding: 6px 14px;
@@ -50,43 +51,37 @@ body {
             border: 1px solid #dadcff;
         }
         .tabs {
-            display: flex;
-            gap: 4px;
-            margin-top: 10px;
-            padding: 4px;
-            background: #fff;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.04);
-        }
-        .tab-link {
-            border: none;
-            background: transparent;
-            padding: 10px 18px;
-            border-radius: 12px;
-            cursor: pointer;
-            font-size: 14px;
-            color: #555;
-            transition: all 0.2s ease;
-        }
-        .tab-link:hover {
-            background: #f5f5ff;
-        }
-        .tab-link.active {
-            background: #fefefe;
-            border: 1px solid #d0d2ff;
-            color: #222;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
-        }
+    background: #fdf6ee;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.16);
+}
+      .tab-link {
+    border: none;
+    background: transparent;
+    padding: 10px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #5b4a3a;
+}
+
+.tab-link:hover {
+    background: #f5f5ff;
+}
+
+.tab-link.active {
+    background: #ffeeda;
+    border: 1px solid #f0c7a3;
+    color: #3b2a1b;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+}
         .tab-content {
-            display: none;
-            margin-top: 16px;
-            background: rgba(255,255,255,0.98);
-            border-radius: 18px;
-            padding: 20px 24px 24px 24px;
-            box-shadow: 0 18px 45px rgba(0,0,0,0.16);
-            min-height: 260px;
-        }
+    background: #fdf6ee;
+    border-radius: 18px;
+    padding: 20px 24px 24px 24px;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.30);
+}
         .tab-content.active {
             display: block;
         }
@@ -96,15 +91,15 @@ body {
             gap: 16px;
             margin-bottom: 20px;
         }
-        .metric-card {
-            background: linear-gradient(135deg,#4e54c8,#8f94fb);
-            border-radius: 16px;
-            padding: 16px 16px 14px 16px;
-            color: #fff;
-            box-shadow: 0 14px 30px rgba(0,0,0,0.22);
-            position: relative;
-            overflow: hidden;
-        }
+       .metric-card {
+    background: linear-gradient(135deg, #6b4028, #d9a15a);
+    border-radius: 16px;
+    padding: 16px 16px 14px 16px;
+    color: #fff;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.22);
+    position: relative;
+    overflow: hidden;
+}
         .metric-label {
             font-size: 13px;
             opacity: 0.9;
@@ -130,20 +125,20 @@ body {
     border: 1px solid rgba(255,255,255,0.25);
 }
         .table-wrapper {
-            background: #fff;
-            border-radius: 14px;
-            overflow: hidden;
-            border: 1px solid #e2e3ff;
-        }
+    background: #fffaf3;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #f0d4ae;
+}
         table.data-table {
             width: 100%;
             border-collapse: collapse;
             font-size: 13px;
         }
         table.data-table thead {
-            background: #4e54c8;
-            color: #fff;
-        }
+    background: #6b5bff;             /* совпасть с метриками */
+    color: #fff;
+}
         table.data-table thead th {
             padding: 10px 10px;
             font-weight: 500;
@@ -152,11 +147,11 @@ body {
             white-space: nowrap;
         }
         table.data-table tbody tr:nth-child(even) {
-            background: #f7f8ff;
-        }
+    background: #f9f0e4;
+}
         table.data-table tbody tr:hover {
-            background: #eef0ff;
-        }
+    background: #f3e3cf;
+}
         table.data-table td {
             padding: 8px 10px;
             border-bottom: 1px solid #ececff;
