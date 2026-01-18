@@ -1,9 +1,7 @@
 meta:
   environment: python
-toolchain:
-  name: pip
+  toolchain: pip
 
 run:
-  scriptName: bot.py        # если точка входа для бота
-  containerPort: 80         # Flask слушает 80
-
+  scriptName: bot.py      # точка входа бота
+  containerPort: 80       # Flask слушает 80
