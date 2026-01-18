@@ -4,12 +4,17 @@
     <meta charset="UTF-8" />
     <title>Дашборд</title>
     <style>
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            background: linear-gradient(135deg, #4e54c8, #8f94fb);
-            color: #222;
-        }
+        <style>
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #2b1a14;
+    background-image: url("{{ url_for('static', filename='img/coffee-bg.png') }}");
+    background-repeat: repeat;
+    background-size: 260px 260px;
+    background-attachment: fixed;
+    color: #222;
+}
         .container {
             max-width: 1200px;
             margin: 0 auto;
