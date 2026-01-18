@@ -5,11 +5,15 @@ meta:
   toolchain:
     name: pip
     version: 3.11
+
 build:
   requirementsPath: requirements.txt
   useCache: true
+
 run:
   persistenceMount: /data
-  scriptName: app.py
+  scriptName: main.py      # <-- вот тут меняем
   containerPort: 80
+
 serviceType: compute
+
