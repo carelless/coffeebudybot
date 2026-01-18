@@ -25,24 +25,24 @@ from aiogram.types import (
 )
 
 from dotenv import load_dotenv
+import os
 
 print("BOT BUILD 2026-01-16 13:49")
 
 logging.basicConfig(
     level=logging.DEBUG,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 
-from dotenv import load_dotenv
-import os
-
+# Локально берем токены из .env, на сервере Amvera переменные окружения перекрывают .env
 load_dotenv()
 
-API_TOKEN = os.getenv("8220477423:AAF7eEZPnjqG1OnVrfN8srghSnZ1OWxzeWM")          # строка
-ADMIN_CHAT_ID = int(os.getenv("338256383", "0"))  # число
+API_TOKEN = os.getenv("API_TOKEN")          # имя переменной, не реальный токен
+ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "0"))
 
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
+
 if not ADMIN_CHAT_ID:
     raise RuntimeError("ADMIN_CHAT_ID is not set")
 
