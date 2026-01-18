@@ -116,15 +116,15 @@
             margin-top: 8px;
         }
         .metric-badge {
-            position: absolute;
-            right: 12px;
-            top: 10px;
-            padding: 3px 10px;
-            font-size: 11px;
-            border-radius: 999px;
-            background: rgba(255,255,255,0.12);
-            border: 1px solid rgba(255,255,255,0.25);
-        }
+    position: absolute;
+    right: 12px;
+    top: 6px;              /* было 10px */
+    padding: 2px 8px;      /* поменьше высота */
+    font-size: 10px;       /* чуть меньше шрифт */
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+}
         .table-wrapper {
             background: #fff;
             border-radius: 14px;
@@ -363,41 +363,54 @@
         <div class="location-section">
             <h3>📦 Расходы по ингредиентам за {{ currentyear }} год</h3>
             {% set monthly = monthlybylocation.get(location.name) %}
-            {% if monthly %}
-                <div class="table-wrapper">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Ингредиент</th>
-                                {% for month in range(1, 13) %}
-                                    <th>{{ "%02d"|format(month) }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item_name in monthly.unique_items %}
-                            <tr>
-                                <td>{{ item_name }}</td>
-                                {% for month in range(1, 13) %}
-                                    {% set qty = monthly.monthly_quantities.get(month, {}).get(item_name, 0) %}
-                                    {% set cost = monthly.monthly_costs.get(month, {}).get(item_name, 0) %}
-                                    <td>
-                                        {% if qty or cost %}
-                                            {{ qty }} / {{ "%.2f"|format(cost) }}
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    </td>
-                                {% endfor %}
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    <p class="no-data">Формат: количество / ₽</p>
-                </div>
-            {% else %}
-                <p class="no-data">Нет данных по расходам для этой локации.</p>
+{% if monthly %}
+    {% set monthly_quantities = monthly["monthly_quantities"] %}
+    {% set monthly_costs = monthly["monthly_costs"] %}
+    {% set unique_items = [] %}
+    {% for m, items in monthly_quantities.items() %}
+        {% for name, v in items.items() %}
+            {% if name not in unique_items %}
+                {% set _ = unique_items.append(name) %}
             {% endif %}
+        {% endfor %}
+    {% endfor %}
+
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ингредиент</th>
+                    {% set month_names = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] %}
+                    {% for month in range(1, 13) %}
+                        <th>{{ month_names[month-1] }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for item_name in unique_items %}
+                <tr>
+                    <td>{{ item_name }}</td>
+                    {% for month in range(1, 13) %}
+                        {% set qty = monthly_quantities.get(month, {}).get(item_name, 0) %}
+                        {% set cost = monthly_costs.get(month, {}).get(item_name, 0) %}
+                        <td>
+                            {% if qty or cost %}
+                                {{ qty }} / {{ "%.2f"|format(cost) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="no-data">Формат: количество / ₽</p>
+    </div>
+{% else %}
+    <p class="no-data">Нет данных по расходам для этой локации.</p>
+{% endif %}
+
         </div>
     </div>
     {% endfor %}
