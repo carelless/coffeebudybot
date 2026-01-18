@@ -77,5 +77,9 @@ def api_monthly_data(locationname):
     return jsonify(data)
 
 
+from models import init_db
+
 if __name__ == "__main__":
+    init_db()  # создаст таблицы и добавит локации в /data/coffee_db.sqlite
     app.run(host="0.0.0.0", port=80)
+
