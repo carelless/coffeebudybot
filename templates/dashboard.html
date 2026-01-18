@@ -232,29 +232,29 @@
                 </div>
 
                 <div class="stats-grid" style="margin-bottom:30px;">
-                    {% for stat in locationstats %}
-                        {% if stat.location == location.name %}
-                            <div class="stat-card">
-                                <div class="stat-label">Всего отчетов</div>
-                                <div class="stat-value">{{ stat.total_reports }}</div>
-                            </div>
-                            <div class="stat-card">
-                                <div class="stat-label">Всего затрат</div>
-                                <div class="stat-value">{{ stat.total_cost }}</div>
-                            </div>
-                            <div class="stat-card">
-                                <div class="stat-label">Средние затраты</div>
-                                <div class="stat-value">{{ stat.avg_cost }}</div>
-                            </div>
-                            <div class="stat-card">
-                                <div class="stat-label">Мин / Макс</div>
-                                <div class="stat-value" style="font-size:20px;">
-                                    {{ stat.min_cost }} / {{ stat.max_cost }}
-                                </div>
-                            </div>
-                        {% endif %}
-                    {% endfor %}
+    {% for stat in locationstats %}
+        {% if stat.location_id == location.id %}
+            <div class="stat-card">
+                <div class="stat-label">Всего отчетов</div>
+                <div class="stat-value">{{ stat.total_reports }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Всего затрат</div>
+                <div class="stat-value">{{ stat.total_cost }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Средние затраты</div>
+                <div class="stat-value">{{ stat.avg_cost }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Мин / Макс</div>
+                <div class="stat-value" style="font-size:20px;">
+                    {{ stat.min_cost }} / {{ stat.max_cost }}
                 </div>
+            </div>
+        {% endif %}
+    {% endfor %}
+</div>
 
                 <h3 style="color:#333; margin-bottom:15px;">📦 Месячный учет расходников {{ currentyear }}</h3>
 
