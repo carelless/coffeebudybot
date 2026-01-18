@@ -14,17 +14,26 @@ def dashboard():
     try:
         locations = get_all_locations()
 
-        thirtydaysago = datetime.now() - timedelta(days=30)
+        thirty_days_ago = datetime.now() - timedelta(days=30)
+
         recentreports = (
             db.query(CleaningReport)
             .options(joinedload(CleaningReport.location))
-            .filter(CleaningReport.created_at >= thirtydaysago)
+            .filter(CleaningReport.created_at >= thirty_days_ago)
             .order_by(CleaningReport.created_at.desc())
             .limit(50)
             .all()
         )
 
+        recentreports_by_location = {}
+        for r in recentreports:
+            loc_id = r.location_id if hasattr(r, "location_id") else (r.location.id if r.location else None)
+            if not loc_id:
+                continue
+            recentreports_by_location.setdefault(loc_id, []).append(r)
+
         totalcost = sum((r.total_cost or 0) for r in recentreports)
+
         locationstats = []
         for loc in locations:
             stats = get_location_stats(loc.name)
@@ -32,6 +41,7 @@ def dashboard():
                 locationstats.append(stats)
 
         currentyear = 2026
+
         monthlybylocation = {}
         for loc in locations:
             monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name, currentyear)
@@ -40,6 +50,7 @@ def dashboard():
             "dashboard.html",
             locations=locations,
             recentreports=recentreports,
+            recentreports_by_location=recentreports_by_location,
             totalcost=round(totalcost, 2),
             reportcount=len(recentreports),
             locationstats=locationstats,
@@ -52,6 +63,7 @@ def dashboard():
         return f"{str(e)}", 500
     finally:
         db.close()
+
 
 
 @app.route("/api/reports")

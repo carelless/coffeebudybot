@@ -360,6 +360,53 @@ body {
         </div>
 
         <div class="location-section">
+            <h3>🕒 Последние отчёты</h3>
+            <div class="table-wrapper">
+                {% set loc_reports = recentreports_by_location.get(location.id, []) %}
+                {% if loc_reports %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID отчёта</th>
+                            <th>Локация</th>
+                            <th>Дата</th>
+                            <th>Время</th>
+                            <th>Пользователь (user_id)</th>
+                            <th>Затраты, ₽</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for report in loc_reports %}
+                        <tr>
+                            <td>{{ report.id }}</td>
+                            <td>
+                                {% if report.location %}
+                                    <span class="tag">{{ report.location.name }}</span>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+                            <td>
+                                {% if report.start_time and report.end_time %}
+                                    {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>{{ report.user_id or "-" }}</td>
+                            <td>{{ "%.2f"|format(report.total_cost or 0) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                    <p class="no-data">За последние 30 дней отчётов нет.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="location-section">
             <h3>📦 Расходы по ингредиентам за {{ currentyear }} год</h3>
             {% set monthly = monthlybylocation.get(location.name) %}
 {% if monthly %}
