@@ -185,32 +185,46 @@
             <h2 style="color:#333; margin-bottom:15px;">🕒 Последние отчеты</h2>
 
             {% if recentreports %}
-                <table>
-                    <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Локация</th>
-                        <th>Дата</th>
-                        <th>Время</th>
-                        <th>Затраты</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for report in recentreports %}
-                        <tr>
-                            <td><strong>{{ report.id }}</strong></td>
-                            <td>
-                                <span class="badge badge-info">
-                                    {{ report.location.name if report.location else "-" }}
-                                </span>
-                            </td>
-                            <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
-                            <td>
-                                {% if report.start_time and report.end_time %}
-                                    {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
-                                {% else %}
-                                    -
-                                {% endif %}
+<table>
+  <thead>
+    <tr>
+      <th>ID отчёта</th>
+      <th>Локация</th>
+      <th>Дата</th>
+      <th>Время</th>
+      <th>Пользователь (user_id)</th>
+      <th>Затраты, ₽</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for report in recentreports %}
+    <tr>
+      <td><strong>{{ report.id }}</strong></td>
+      <td>
+        <span class="badge badge-info">
+          {{ report.location.name if report.location else "-" }}
+        </span>
+      </td>
+      <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+      <td>
+        {% if report.start_time and report.end_time %}
+          {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+        {% else %}
+          -
+        {% endif %}
+      </td>
+      <td>{{ report.user_id or "-" }}</td>
+      <td class="cost-value">{{ "%.2f"|format(report.total_cost or 0) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p style="color: #888; text-align: center; padding: 40px 30px;">
+  За последние 30 дней отчётов нет.
+</p>
+{% endif %}
+
                             </td>
                             <td class="cost-value">{{ "%.2f"|format(report.total_cost or 0) }}</td>
                         </tr>
