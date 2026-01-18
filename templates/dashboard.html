@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Дашборд</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 { color: #333; font-size: 32px; margin-bottom: 10px; }
+
+        .subtitle { color: #666; }
+
+        .tabs-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .tabs-header {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+            overflow-x: auto;
+        }
+
+        .tab-button {
+            padding: 15px 25px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 15px;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .tab-button:hover { background: #e9ecef; color: #667eea; }
+
+        .tab-button.active {
+            color: #667eea;
+            font-weight: 700;
+            border-bottom: 3px solid #667eea;
+            background: white;
+        }
+
+        .tab-content { display: none; padding: 30px; }
+
+        .tab-content.active { display: block; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .stat-value { font-size: 36px; font-weight: bold; }
+
+        .location-header { margin-bottom: 20px; }
+
+        .location-title { font-size: 28px; color: #333; margin-bottom: 20px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        tr:hover { background: #f8f9fa; }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-info { background: #d1ecf1; color: #0c5460; }
+
+        .cost-value { font-weight: 600; color: #667eea; }
+
+        .monthly-table { overflow-x: auto; }
+
+        .monthly-table table { min-width: 800px; }
+
+        .monthly-table th { background: #667eea; }
+
+        .monthly-table td { text-align: center; }
+
+        .monthly-table td:first-child { text-align: left; font-weight: 600; }
+    </style>
+</head>
+
+<body>
+<div class="container">
+    <header>
+        <h1>📊 Дашборд</h1>
+        <p class="subtitle">Дата: {{ currentdate }}</p>
+    </header>
+
+    <div class="tabs-container">
+        <div class="tabs-header">
+            <button class="tab-button active" onclick="openTab(event, 'tab-overview')">📍 Обзор</button>
+            {% for location in locations %}
+                <button class="tab-button" onclick="openTab(event, 'tab-loc-{{ loop.index }}')">
+                    {{ location.name }}
+                </button>
+            {% endfor %}
+        </div>
+
+        <!-- OVERVIEW -->
+        <div id="tab-overview" class="tab-content active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Отчетов за 30 дней</div>
+                    <div class="stat-value">{{ reportcount }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Затраты за 30 дней</div>
+                    <div class="stat-value">{{ totalcost }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Локаций</div>
+                    <div class="stat-value">{{ locations|length }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Год</div>
+                    <div class="stat-value" style="font-size:24px;">{{ currentyear }}</div>
+                </div>
+            </div>
+
+            <h2 style="color:#333; margin-bottom:15px;">🕒 Последние отчеты</h2>
+
+            {% if recentreports %}
+                <table>
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Локация</th>
+                        <th>Дата</th>
+                        <th>Время</th>
+                        <th>Затраты</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for report in recentreports %}
+                        <tr>
+                            <td><strong>{{ report.id }}</strong></td>
+                            <td>
+                                <span class="badge badge-info">
+                                    {{ report.location.name if report.location else "-" }}
+                                </span>
+                            </td>
+                            <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+                            <td>
+                                {% if report.start_time and report.end_time %}
+                                    {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td class="cost-value">{{ "%.2f"|format(report.total_cost or 0) }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="color:#888; text-align:center; padding:40px;">Нет отчетов за последние 30 дней.</p>
+            {% endif %}
+        </div>
+
+        <!-- LOCATIONS -->
+        {% for location in locations %}
+            <div id="tab-loc-{{ loop.index }}" class="tab-content">
+                <div class="location-header">
+                    <h2 class="location-title">📍 {{ location.name }}</h2>
+                </div>
+
+                <div class="stats-grid" style="margin-bottom:30px;">
+                    {% for stat in locationstats %}
+                        {% if stat.location == location.name %}
+                            <div class="stat-card">
+                                <div class="stat-label">Всего отчетов</div>
+                                <div class="stat-value">{{ stat.total_reports }}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Всего затрат</div>
+                                <div class="stat-value">{{ stat.total_cost }}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Средние затраты</div>
+                                <div class="stat-value">{{ stat.avg_cost }}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Мин / Макс</div>
+                                <div class="stat-value" style="font-size:20px;">
+                                    {{ stat.min_cost }} / {{ stat.max_cost }}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <h3 style="color:#333; margin-bottom:15px;">📦 Месячный учет расходников {{ currentyear }}</h3>
+
+                {% set monthly = monthlybylocation.get(location.name) %}
+                {% if monthly and (monthly.monthly_quantities or monthly.monthly_costs) %}
+
+                    {% set items = [] %}
+                    {% for m, d in monthly.monthly_quantities.items() %}
+                        {% for item_name in d.keys() %}
+                            {% if item_name not in items %}{% set _ = items.append(item_name) %}{% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                    {% for m, d in monthly.monthly_costs.items() %}
+                        {% for item_name in d.keys() %}
+                            {% if item_name not in items %}{% set _ = items.append(item_name) %}{% endif %}
+                        {% endfor %}
+                    {% endfor %}
+
+                    <div class="monthly-table">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Ингредиент</th>
+                                {% for month in range(1, 13) %}
+                                    <th>{{ "%02d"|format(month) }}</th>
+                                {% endfor %}
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for item_name in items|sort %}
+                                <tr>
+                                    <td>{{ item_name }}</td>
+                                    {% for month in range(1, 13) %}
+                                        {% set qty = monthly.monthly_quantities.get(month, {}).get(item_name, 0) %}
+{% set cost = monthly.monthly_costs.get(month, {}).get(item_name, 0) %}
+<td>
+    {% if qty or cost %}
+        {{ qty }} / {{ "%.2f"|format(cost) }}
+    {% else %}
+        -
+    {% endif %}
+</td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p style="color:#888; margin-top:10px;">Формат: количество / ₽</p>
+
+                {% else %}
+                    <div style="color:#888; padding:20px;">
+                        Нет данных по расходникам за {{ currentyear }}.
+                    </div>
+                {% endif %}
+
+                <h3 style="color:#333; margin:30px 0 15px 0;">🧾 Последние отчеты по локации</h3>
+                <div style="color:#888; padding:20px;">
+                    (Секция подключится позже, когда решим формат вывода.)
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    function openTab(evt, tabId) {
+        var contents = document.getElementsByClassName("tab-content");
+        for (var i = 0; i < contents.length; i++) {
+            contents[i].classList.remove("active");
+        }
+
+        var buttons = document.getElementsByClassName("tab-button");
+        for (var i = 0; i < buttons.length; i++) {
+            buttons[i].classList.remove("active");
+        }
+
+        document.getElementById(tabId).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+</script>
+</body>
+</html>
