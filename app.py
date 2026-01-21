@@ -40,11 +40,11 @@ def dashboard():
             if stats:
                 locationstats.append(stats)
 
-        currentyear = 2026
+        currentyear = datetime.now().year
 
         monthlybylocation = {}
         for loc in locations:
-            monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name, currentyear)
+           monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name, currentyear)
 
         return render_template(
             "dashboard.html",
@@ -85,7 +85,7 @@ def api_reports():
 
 @app.route("/api/monthly/<locationname>")
 def api_monthly_data(locationname):
-    data = get_monthly_supplies_by_location(locationname, 2026)
+    data = get_monthly_supplies_by_location(locationname, datetime.now().year)
     return jsonify(data)
 
 

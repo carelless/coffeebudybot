@@ -24,8 +24,8 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
             endtime = datetime.strptime(data["end_time"], "%d.%m.%Y %H:%M:%S")
         except (ValueError, KeyError) as e:
             print(f"❌ Ошибка парсинга времени: {e}")
-            start_time = datetime.now()
-            end_time = datetime.now()
+            starttime = datetime.now()
+            endtime = datetime.now()
 
         report = CleaningReport(
             user_id=data.get("user_id"),
@@ -133,6 +133,23 @@ def get_all_locations() -> List[Location]:
     finally:
         db.close()
 
+def set_cleanliness_rating(report_id: int, rating: str) -> bool:
+    """Обновить оценку чистоты для отчёта"""
+    db = SessionLocal()
+    try:
+        report = db.query(CleaningReport).filter(CleaningReport.id == report_id).first()
+        if not report:
+            return False
+        report.cleanliness_rating = rating
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка обновления cleanliness_rating: {e}")
+        return False
+    finally:
+        db.close()
+
 
 def get_monthly_supplies_by_location(location_name: str, year: int = 2026) -> Dict:
     """Получить помесячный учет расходников по локации"""
@@ -160,12 +177,7 @@ def get_monthly_supplies_by_location(location_name: str, year: int = 2026) -> Di
                 continue
 
             month = report.created_at.month if report.created_at else None
-
-            if report.supplies:
-                names = [norm_item(s.get("item")) for s in report.supplies if s.get("item")]
             
-
-
             if not month:
                 continue
 
