@@ -1,13 +1,272 @@
+```html
 <!doctype html>
 <html lang="ru">
 <head>
-	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width,initial-scale=1" />
-	<title>Dashboard</title>
-	<style>body{font-family:Arial, sans-serif;padding:20px}</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard — Панель отчетов</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{--maxw:1100px;--gap:18px;font-family:Arial,Helvetica,sans-serif}
+    body{padding:20px;margin:0;background:#f7f8fb;color:#222}
+    .container{max-width:var(--maxw);margin:0 auto}
+    header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:var(--gap)}
+    h1{margin:.2rem 0}
+    .controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+    .card{background:#fff;padding:14px;border-radius:8px;box-shadow:0 1px 3px rgba(16,24,40,.06);margin-bottom:var(--gap)}
+    .metrics{display:flex;gap:12px;flex-wrap:wrap}
+    .metric{padding:10px 14px;border-radius:6px;background:#fff;border:1px solid #eee;min-width:160px}
+    .metric .value{font-size:1.25rem;font-weight:700}
+    form.inline{display:flex;gap:.5rem;align-items:center}
+    label{font-size:.9rem;color:#444}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:.95rem}
+    th{background:#fafafa}
+    .charts{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+    @media(min-width:900px){.charts{grid-template-columns:1fr 1fr}}
+    .small{font-size:.85rem;color:#666}
+    .btn{display:inline-block;padding:8px 12px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}
+    .btn.ghost{background:#fff;color:#2563eb;border:1px solid #cfe0ff}
+    .top-actions{display:flex;gap:.5rem;align-items:center}
+  </style>
 </head>
 <body>
-	<h1>Панель отчетов</h1>
-	<p>Шаблон панели — используемые переменные: locations, selected_location, summary, monthly_quantities, monthly_costs</p>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Панель отчётов</h1>
+        <div class="small">Дата генерации: {{ currentdate }} · Год: {{ currentyear }}</div>
+      </div>
+
+      <div class="top-actions">
+        <form class="inline" method="get" action="{{ url_for('dashboard') }}">
+          <label for="start">Период с</label>
+          <input id="start" name="start" type="text" placeholder="dd.mm.YYYY" value="{{ start_date }}" />
+          <label for="end">по</label>
+          <input id="end" name="end" type="text" placeholder="dd.mm.YYYY" value="{{ end_date }}" />
+          <button class="btn" type="submit">Применить</button>
+        </form>
+
+        <a class="btn ghost" href="{{ url_for('dashboard') }}">Сбросить</a>
+        <a class="btn" id="exportBtn" href="{{ url_for('export_csv') }}?start={{ start_date }}&end={{ end_date }}">Экспорт CSV</a>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="metrics">
+        <div class="metric">
+          <div class="small">Сумма за выбранный период</div>
+          <div class="value">{{ totalcost }}</div>
+          <div class="small">Отчётов: {{ reportcount }}</div>
+        </div>
+
+        <div class="metric">
+          <div class="small">Всего (all-time)</div>
+          <div class="value">{{ all_totalcost }}</div>
+          <div class="small">Отчётов всего: {{ all_reportcount }}</div>
+        </div>
+
+        <div class="metric">
+          <div class="small">Точек в системе</div>
+          <div class="value">{{ locations|length }}</div>
+          <div class="small">Последние записи: {{ recentreports|length }}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Графики</h3>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label for="locationSelect" class="small">Выбрать точку:</label>
+        <select id="locationSelect">
+          <option value="__all__">Все точки</option>
+          {% for loc in locations %}
+            <option value="{{ loc.name }}">{{ loc.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="charts">
+        <div>
+          <h4 class="small">Потребление (kg) по месяцам</h4>
+          <canvas id="monthlyChart" height="240"></canvas>
+        </div>
+        <div>
+          <h4 class="small">Сравнение по точкам — продажи / расходы</h4>
+          <canvas id="byShopChart" height="240"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Краткая статистика по точкам</h3>
+      <table>
+        <thead>
+          <tr><th>Точка</th><th>Показатель</th></tr>
+        </thead>
+        <tbody>
+          {% for s in locationstats %}
+            <tr>
+              <td>{{ s.location or s.name or '—' }}</td>
+              <td>
+                {% if s.total_sales is defined %}
+                  Продажи: {{ s.total_sales }} · Кофе(kg): {{ s.total_coffee or 0 }}
+                {% else %}
+                  {{ s }}
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="2" class="small">Статистики нет</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>Последние записи (в выбранном периоде)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Дата</th>
+            <th>Точка</th>
+            <th>Стоимость</th>
+            <th>Позиций</th>
+            <th>Примечание</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recentreports %}
+          <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else "" }}</td>
+            <td>{{ r.location.name if r.location else "" }}</td>
+            <td>{{ r.total_cost or 0 }}</td>
+            <td>{{ r.supplies|length if r.supplies is defined else (r.supplies_count if r.supplies_count is defined else 0) }}</td>
+            <td>{{ getattr(r, 'notes', '') or '' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="small">Нет записей за выбранный период</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="small" style="margin-top:12px">Подсказка: используйте формат дат dd.mm.YYYY в фильтре. Кнопка "Экспорт CSV" скачает текущий период.</footer>
+  </div>
+
+  <!-- Вынес данные в JSON-переменную в отдельный script[type=application/json] элемент.
+       Это убирает Jinja-выражение из чистого JS-кода и предотвращает ошибки редактора. -->
+  <script id="monthly-data" type="application/json">{{ monthlybylocation|tojson|safe }}</script>
+
+<script>
+  // Читаем JSON-данные из DOM (без прямых {{ ... }} в JS)
+  const monthlyByLocation = (() => {
+    const el = document.getElementById('monthly-data');
+    if (!el) return {};
+    try {
+      return JSON.parse(el.textContent || el.innerText || '{}');
+    } catch (e) {
+      console.error("Не удалось распарсить monthlybylocation JSON:", e);
+      return {};
+    }
+  })();
+
+  // Принудительно нормализуем структуру: ожидаем массив {month: "YYYY-MM", coffee_kg: number}
+  function normalizeMonthly(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(x => {
+      // поддержка разных ключей
+      const month = x.month || x.name || x.period || (Array.isArray(x) ? x[0] : "") || "";
+      const coffee = (x.coffee_kg !== undefined) ? x.coffee_kg : (x.total_coffee !== undefined ? x.total_coffee : (x.value || 0));
+      const cost = x.total_cost !== undefined ? x.total_cost : (x.cost || 0);
+      return { month: month, coffee_kg: Number(coffee) || 0, cost: Number(cost) || 0 };
+    });
+  }
+
+  function aggregateAll(dataMap) {
+    const agg = {};
+    for (const loc in dataMap) {
+      const arr = normalizeMonthly(dataMap[loc]);
+      arr.forEach(it => {
+        const m = it.month || "";
+        agg[m] = agg[m] || { coffee_kg: 0, cost: 0 };
+        agg[m].coffee_kg += it.coffee_kg || 0;
+        agg[m].cost += it.cost || 0;
+      });
+    }
+    // sort keys
+    const keys = Object.keys(agg).sort();
+    return keys.map(k => ({ month: k, coffee_kg: agg[k].coffee_kg, cost: agg[k].cost }));
+  }
+
+  // Chart instances
+  let monthlyChart = null;
+  let byShopChart = null;
+
+  function renderMonthlyChart(dataset) {
+    const labels = dataset.map(i => i.month);
+    const data = dataset.map(i => i.coffee_kg);
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    if (monthlyChart) monthlyChart.destroy();
+    monthlyChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{ label: 'Кофе (kg)', data, borderColor: 'rgba(34,197,94,0.9)', backgroundColor: 'rgba(34,197,94,0.15)', fill:true }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+    });
+  }
+
+  function renderByShopChart() {
+    const shops = [];
+    const totals = [];
+    for (const loc of Object.keys(monthlyByLocation)) {
+      const arr = normalizeMonthly(monthlyByLocation[loc]);
+      const total = arr.reduce((s, it) => s + (it.coffee_kg || 0), 0);
+      shops.push(loc);
+      totals.push(total);
+    }
+    const ctx = document.getElementById('byShopChart').getContext('2d');
+    if (byShopChart) byShopChart.destroy();
+    byShopChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: shops,
+        datasets: [{ label: 'Кофе (kg) за год', data: totals, backgroundColor: 'rgba(59,130,246,0.8)' }]
+      },
+      options: { indexAxis: 'y', responsive:true, maintainAspectRatio:false }
+    });
+  }
+
+  function onLocationChange() {
+    const sel = document.getElementById('locationSelect').value;
+    if (sel === '__all__') {
+      const agg = aggregateAll(monthlyByLocation);
+      renderMonthlyChart(agg);
+    } else {
+      const raw = monthlyByLocation[sel] || [];
+      renderMonthlyChart(normalizeMonthly(raw));
+    }
+  }
+
+  (function init() {
+    // initial render: All
+    if (Object.keys(monthlyByLocation).length === 0) {
+      renderMonthlyChart([]);
+      renderByShopChart();
+      return;
+    }
+    renderByShopChart();
+    // select first location default = All
+    document.getElementById('locationSelect').addEventListener('change', onLocationChange);
+    onLocationChange();
+  })();
+</script>
 </body>
 </html>
+```

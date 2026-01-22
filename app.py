@@ -1,7 +1,10 @@
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, request, Response
 from datetime import datetime, timedelta
 from sqlalchemy.orm import joinedload
+from sqlalchemy import func
 import os
+import csv
+import io
 
 from models import SessionLocal, CleaningReport, init_db
 from database import (
@@ -13,23 +16,67 @@ from database import (
 app = Flask(__name__)
 
 
+def parse_date_str(s):
+    """Ожидаемый формат dd.mm.YYYY. Вернёт datetime.date."""
+    if not s:
+        return None
+    for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except Exception:
+            continue
+    raise ValueError(f"Unknown date format: {s}")
+
+
 @app.route("/")
 def dashboard():
     db = SessionLocal()
     try:
+        # Параметры фильтрации из URL: ?start=01.01.2026&end=31.01.2026
+        start_param = request.args.get("start", "")
+        end_param = request.args.get("end", "")
+
+        try:
+            if start_param:
+                start_date = parse_date_str(start_param)
+            else:
+                # по умолчанию 30 дней назад
+                start_date = (datetime.now() - timedelta(days=30)).date()
+            if end_param:
+                end_date = parse_date_str(end_param)
+            else:
+                end_date = datetime.now().date()
+        except ValueError as e:
+            return f"Неверный формат даты: {e}", 400
+
+        # Переводим даты в диапазон datetime для сравнения с created_at (datetime)
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time())
+
         locations = get_all_locations()
 
-        thirty_days_ago = datetime.now() - timedelta(days=30)
+        # Отчёты за выбранный период (по умолчанию последние 30 дней)
         recentreports = (
             db.query(CleaningReport)
             .options(joinedload(CleaningReport.location))
-            .filter(CleaningReport.created_at >= thirty_days_ago)
+            .filter(CleaningReport.created_at >= start_dt)
+            .filter(CleaningReport.created_at <= end_dt)
             .order_by(CleaningReport.created_at.desc())
-            .limit(50)
+            .limit(1000)
             .all()
         )
 
-        totalcost = sum((r.total_cost or 0) for r in recentreports)
+        # Общие метрики по выбранному периоду
+        period_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).filter(
+            CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
+        ).scalar() or 0
+        period_count = db.query(func.count(CleaningReport.id)).filter(
+            CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
+        ).scalar() or 0
+
+        # All-time метрики (всего в базе)
+        all_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).scalar() or 0
+        all_count = db.query(func.count(CleaningReport.id)).scalar() or 0
 
         locationstats = []
         for loc in locations:
@@ -46,12 +93,19 @@ def dashboard():
             "dashboard.html",
             locations=locations,
             recentreports=recentreports,
-            totalcost=round(totalcost, 2),
-            reportcount=len(recentreports),
+            # периодные метрики
+            totalcost=round(period_totalcost, 2),
+            reportcount=int(period_count),
+            # all-time метрики
+            all_totalcost=round(all_totalcost, 2),
+            all_reportcount=int(all_count),
             locationstats=locationstats,
             monthlybylocation=monthlybylocation,
             currentyear=currentyear,
             currentdate=datetime.now().strftime("%d.%m.%Y"),
+            # echo params so template can show active range
+            start_date=start_date.strftime("%d.%m.%Y"),
+            end_date=end_date.strftime("%d.%m.%Y"),
         )
 
     except Exception as e:
@@ -91,6 +145,69 @@ def api_reports():
 def api_monthly_data(locationname):
     data = get_monthly_supplies_by_location(locationname, datetime.now().year)
     return jsonify(data)
+
+
+@app.route("/export")
+def export_csv():
+    """
+    Экспорт CSV. Параметры:
+      start, end в формате dd.mm.YYYY (опционально)
+      if absent — экспорт за последние 30 дней
+    """
+    db = SessionLocal()
+    try:
+        start_param = request.args.get("start", "")
+        end_param = request.args.get("end", "")
+
+        try:
+            if start_param:
+                start_date = parse_date_str(start_param)
+            else:
+                start_date = (datetime.now() - timedelta(days=30)).date()
+            if end_param:
+                end_date = parse_date_str(end_param)
+            else:
+                end_date = datetime.now().date()
+        except ValueError as e:
+            return f"Неверный формат даты: {e}", 400
+
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time())
+
+        reports = (
+            db.query(CleaningReport)
+            .options(joinedload(CleaningReport.location))
+            .filter(CleaningReport.created_at >= start_dt)
+            .filter(CleaningReport.created_at <= end_dt)
+            .order_by(CleaningReport.created_at.desc())
+            .all()
+        )
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["id", "location", "created_at", "total_cost", "supplies_count", "notes"])
+        for r in reports:
+            writer.writerow(
+                [
+                    r.id,
+                    r.location.name if r.location else "",
+                    r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else "",
+                    r.total_cost or 0,
+                    len(r.supplies) if r.supplies else 0,
+                    getattr(r, "notes", "") or "",
+                ]
+            )
+        csv_data = output.getvalue()
+        output.close()
+
+        filename = f"reports_{start_date.strftime('%Y%m%d')}_{end_date.strftime('%Y%m%d')}.csv"
+        headers = {
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Type": "text/csv; charset=utf-8",
+        }
+        return Response(csv_data, headers=headers)
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":
