@@ -1,9 +1,13 @@
 .env
 coffee_db.sqlite
 *.log
+<<<<<<< HEAD
 *.jpg
 !photos/
 !photos/**
+=======
+photos/
+>>>>>>> aab8b918f0b4cbcaf9ddddcb775281e92faa7ce8
 __pycache__/
 *.pyc
 venv/

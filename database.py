@@ -6,7 +6,7 @@ from sqlalchemy.orm import joinedload
 
 from models import SessionLocal, CleaningReport, Location
 
-def norm_item(s: str) -> str:
+def norm_item(s: Optional[str]) -> str:
     return " ".join((s or "").strip().lower().split())
 
 
@@ -60,8 +60,8 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
         db.close()
 
 
-def get_all_reports(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
-    """Получить отчеты с загруженными локациями"""
+def get_reports_by_location(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
+    """Получить отчеты с загруженными локациями или статистику по локации"""
     db = SessionLocal()
     try:
         query = db.query(CleaningReport).options(joinedload(CleaningReport.location))
@@ -71,11 +71,6 @@ def get_all_reports(location_name: Optional[str] = None, limit: int = 100) -> Li
 
         reports = query.order_by(CleaningReport.created_at.desc()).limit(limit).all()
 
-        # принудительно прогружаем location, чтобы после db.close() не падало
-        for r in reports:
-            if r.location:
-                _ = r.location.name
-
         return reports
     except Exception as e:
         print(f"❌ Ошибка получения отчетов: {str(e)}")
@@ -84,15 +79,10 @@ def get_all_reports(location_name: Optional[str] = None, limit: int = 100) -> Li
         db.close()
 
 
-def get_location_stats(location_name: str) -> Dict:
-    """Статистика по локации"""
-    db = SessionLocal()
+def get_location_summary(location_name: str) -> Dict:
+    """Получить общую статистику по локации (общие отчеты, затраты, среднее и т.д.)"""
     try:
-        location = db.query(Location).filter(Location.name == location_name).first()
-        if not location:
-            return {}
-
-        reports = db.query(CleaningReport).filter(CleaningReport.location_id == location.id).all()
+        reports = get_reports_by_location(location_name)
 
         if not reports:
             return {
@@ -105,7 +95,7 @@ def get_location_stats(location_name: str) -> Dict:
             }
 
         total_cost = sum((r.total_cost or 0) for r in reports)
-        avg_cost = total_cost / len(reports)
+        avg_cost = total_cost / len(reports) if len(reports) else 0.0
 
         return {
             "location": location_name,
@@ -115,11 +105,10 @@ def get_location_stats(location_name: str) -> Dict:
             "min_cost": round(min((r.total_cost or 0) for r in reports), 2),
             "max_cost": round(max((r.total_cost or 0) for r in reports), 2),
         }
+
     except Exception as e:
         print(f"❌ Ошибка получения статистики: {str(e)}")
         return {}
-    finally:
-        db.close()
 
 
 def get_all_locations() -> List[Location]:
@@ -151,10 +140,13 @@ def set_cleanliness_rating(report_id: int, rating: str) -> bool:
         db.close()
 
 
-def get_monthly_supplies_by_location(location_name: str, year: int = 2026) -> Dict:
+def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = None) -> Dict:
     """Получить помесячный учет расходников по локации"""
     db = SessionLocal()
     try:
+        if year is None:
+            year = datetime.now().year
+
         location = db.query(Location).filter(Location.name == location_name).first()
         if not location:
             return {}
@@ -177,11 +169,10 @@ def get_monthly_supplies_by_location(location_name: str, year: int = 2026) -> Di
                 continue
 
             month = report.created_at.month if report.created_at else None
-            
             if not month:
                 continue
 
-                        # количества
+            # количества
             for supply in report.supplies:
                 item_name = norm_item(supply.get("item"))
                 if not item_name:
@@ -198,15 +189,16 @@ def get_monthly_supplies_by_location(location_name: str, year: int = 2026) -> Di
                     if item_name in ("всего", "итого", "total", "total_cost"):
                         continue
                     monthly_costs[month][item_name] += float(cost or 0)
-                    print("REPORT", report.id, "SUPPLY_COSTS", report.supply_costs)
 
-
+        # конвертируем вложенные defaultdict в обычные dict
+        monthly_quantities = {m: dict(items) for m, items in monthly_quantities.items()}
+        monthly_costs = {m: dict(items) for m, items in monthly_costs.items()}
 
         return {
             "location": location_name,
             "year": year,
-            "monthly_quantities": dict(monthly_quantities),
-            "monthly_costs": dict(monthly_costs),
+            "monthly_quantities": monthly_quantities,
+            "monthly_costs": monthly_costs,
         }
 
     except Exception as e:

@@ -1,0 +1,519 @@
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713386 is handled. Duration 249 ms by bot id=8220477423
+Update id=454713387 is handled. Duration 143 ms by bot id=8220477423
+Update id=454713388 is handled. Duration 182 ms by bot id=8220477423
+Update id=454713389 is handled. Duration 326 ms by bot id=8220477423
+Update id=454713390 is handled. Duration 419 ms by bot id=8220477423
+Update id=454713391 is handled. Duration 99 ms by bot id=8220477423
+Update id=454713392 is handled. Duration 154 ms by bot id=8220477423
+Update id=454713393 is handled. Duration 114 ms by bot id=8220477423
+Update id=454713394 is handled. Duration 105 ms by bot id=8220477423
+Update id=454713395 is handled. Duration 204 ms by bot id=8220477423
+Update id=454713396 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713397 is handled. Duration 168 ms by bot id=8220477423
+Update id=454713398 is handled. Duration 185 ms by bot id=8220477423
+Update id=454713399 is handled. Duration 100 ms by bot id=8220477423
+Update id=454713400 is handled. Duration 96 ms by bot id=8220477423
+Update id=454713401 is handled. Duration 123 ms by bot id=8220477423
+Update id=454713402 is handled. Duration 110 ms by bot id=8220477423
+Update id=454713403 is handled. Duration 180 ms by bot id=8220477423
+Update id=454713404 is handled. Duration 136 ms by bot id=8220477423
+Update id=454713405 is handled. Duration 108 ms by bot id=8220477423
+Update id=454713406 is handled. Duration 99 ms by bot id=8220477423
+Update id=454713407 is handled. Duration 114 ms by bot id=8220477423
+Update id=454713408 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713409 is handled. Duration 447 ms by bot id=8220477423
+Update id=454713410 is handled. Duration 504 ms by bot id=8220477423
+Update id=454713411 is handled. Duration 303 ms by bot id=8220477423
+Update id=454713412 is handled. Duration 365 ms by bot id=8220477423
+Update id=454713413 is handled. Duration 620 ms by bot id=8220477423
+Update id=454713414 is handled. Duration 95 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713415 is handled. Duration 256 ms by bot id=8220477423
+Update id=454713416 is handled. Duration 102 ms by bot id=8220477423
+Update id=454713417 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713418 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713419 is handled. Duration 196 ms by bot id=8220477423
+Update id=454713420 is handled. Duration 689 ms by bot id=8220477423
+Update id=454713421 is handled. Duration 702 ms by bot id=8220477423
+Update id=454713422 is handled. Duration 95 ms by bot id=8220477423
+Update id=454713423 is handled. Duration 96 ms by bot id=8220477423
+Update id=454713424 is handled. Duration 130 ms by bot id=8220477423
+Update id=454713425 is handled. Duration 195 ms by bot id=8220477423
+Update id=454713426 is handled. Duration 149 ms by bot id=8220477423
+Update id=454713427 is handled. Duration 103 ms by bot id=8220477423
+Update id=454713428 is handled. Duration 113 ms by bot id=8220477423
+Update id=454713429 is handled. Duration 95 ms by bot id=8220477423
+Update id=454713430 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713431 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713432 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713433 is handled. Duration 409 ms by bot id=8220477423
+Update id=454713434 is handled. Duration 96 ms by bot id=8220477423
+Update id=454713435 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713436 is handled. Duration 107 ms by bot id=8220477423
+Update id=454713437 is handled. Duration 95 ms by bot id=8220477423
+Update id=454713438 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713439 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713440 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713441 is handled. Duration 100 ms by bot id=8220477423
+Update id=454713442 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713443 is handled. Duration 95 ms by bot id=8220477423
+Update id=454713444 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713445 is handled. Duration 516 ms by bot id=8220477423
+Update id=454713446 is handled. Duration 326 ms by bot id=8220477423
+Update id=454713447 is handled. Duration 336 ms by bot id=8220477423
+Update id=454713448 is handled. Duration 618 ms by bot id=8220477423
+Update id=454713449 is handled. Duration 97 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713450 is handled. Duration 229 ms by bot id=8220477423
+Update id=454713451 is handled. Duration 108 ms by bot id=8220477423
+Update id=454713452 is handled. Duration 188 ms by bot id=8220477423
+Update id=454713453 is handled. Duration 304 ms by bot id=8220477423
+Update id=454713454 is handled. Duration 424 ms by bot id=8220477423
+Update id=454713455 is handled. Duration 118 ms by bot id=8220477423
+Update id=454713456 is handled. Duration 171 ms by bot id=8220477423
+Update id=454713457 is handled. Duration 136 ms by bot id=8220477423
+Update id=454713458 is handled. Duration 152 ms by bot id=8220477423
+Update id=454713459 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713460 is handled. Duration 401 ms by bot id=8220477423
+Update id=454713461 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713462 is handled. Duration 163 ms by bot id=8220477423
+Update id=454713463 is handled. Duration 420 ms by bot id=8220477423
+Update id=454713464 is handled. Duration 146 ms by bot id=8220477423
+Update id=454713465 is handled. Duration 218 ms by bot id=8220477423
+Update id=454713466 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713467 is handled. Duration 314 ms by bot id=8220477423
+Update id=454713468 is handled. Duration 442 ms by bot id=8220477423
+Update id=454713469 is handled. Duration 303 ms by bot id=8220477423
+Update id=454713470 is handled. Duration 696 ms by bot id=8220477423
+Update id=454713471 is handled. Duration 96 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713472 is handled. Duration 235 ms by bot id=8220477423
+Update id=454713473 is handled. Duration 206 ms by bot id=8220477423
+Update id=454713474 is handled. Duration 352 ms by bot id=8220477423
+Update id=454713475 is handled. Duration 371 ms by bot id=8220477423
+Update id=454713476 is handled. Duration 101 ms by bot id=8220477423
+Update id=454713477 is handled. Duration 84 ms by bot id=8220477423
+Update id=454713478 is handled. Duration 105 ms by bot id=8220477423
+Update id=454713479 is handled. Duration 89 ms by bot id=8220477423
+Update id=454713480 is handled. Duration 113 ms by bot id=8220477423
+Update id=454713481 is handled. Duration 411 ms by bot id=8220477423
+Update id=454713482 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713483 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713484 is handled. Duration 100 ms by bot id=8220477423
+Update id=454713485 is handled. Duration 89 ms by bot id=8220477423
+Update id=454713486 is handled. Duration 153 ms by bot id=8220477423
+Update id=454713487 is handled. Duration 91 ms by bot id=8220477423
+Update id=454713488 is handled. Duration 103 ms by bot id=8220477423
+Update id=454713489 is handled. Duration 102 ms by bot id=8220477423
+Update id=454713490 is handled. Duration 93 ms by bot id=8220477423
+Update id=454713491 is handled. Duration 262 ms by bot id=8220477423
+Update id=454713492 is handled. Duration 466 ms by bot id=8220477423
+Update id=454713493 is handled. Duration 3424 ms by bot id=8220477423
+Update id=454713494 is handled. Duration 647 ms by bot id=8220477423
+Update id=454713495 is handled. Duration 159 ms by bot id=8220477423
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - Request timeout error
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientConnectorDNSError: Cannot connect to host api.telegram.org:443 ssl:default [getaddrinfo failed]
+Sleep for 1.229309 seconds and try again... (tryings = 1, bot id = 8220477423)
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientConnectorDNSError: Cannot connect to host api.telegram.org:443 ssl:default [getaddrinfo failed]
+Sleep for 1.628099 seconds and try again... (tryings = 2, bot id = 8220477423)
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientConnectorDNSError: Cannot connect to host api.telegram.org:443 ssl:default [getaddrinfo failed]
+Sleep for 2.100705 seconds and try again... (tryings = 3, bot id = 8220477423)
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientConnectorDNSError: Cannot connect to host api.telegram.org:443 ssl:default [getaddrinfo failed]
+Sleep for 2.571223 seconds and try again... (tryings = 4, bot id = 8220477423)
+Connection established (tryings = 5, bot id = 8220477423)
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientOSError: [WinError 1236] Подключение к сети было разорвано локальной системой
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Connection established (tryings = 1, bot id = 8220477423)
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713496 is handled. Duration 273 ms by bot id=8220477423
+Update id=454713497 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713498 is handled. Duration 436 ms by bot id=8220477423
+Update id=454713499 is handled. Duration 317 ms by bot id=8220477423
+Update id=454713500 is handled. Duration 790 ms by bot id=8220477423
+Update id=454713501 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713502 is handled. Duration 242 ms by bot id=8220477423
+Update id=454713503 is handled. Duration 173 ms by bot id=8220477423
+Update id=454713504 is handled. Duration 224 ms by bot id=8220477423
+Update id=454713505 is handled. Duration 125 ms by bot id=8220477423
+Update id=454713506 is handled. Duration 128 ms by bot id=8220477423
+Update id=454713507 is handled. Duration 134 ms by bot id=8220477423
+Update id=454713508 is handled. Duration 117 ms by bot id=8220477423
+Update id=454713509 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713510 is handled. Duration 102 ms by bot id=8220477423
+Update id=454713511 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713512 is handled. Duration 116 ms by bot id=8220477423
+Update id=454713513 is handled. Duration 101 ms by bot id=8220477423
+Update id=454713514 is handled. Duration 116 ms by bot id=8220477423
+Update id=454713515 is handled. Duration 429 ms by bot id=8220477423
+Update id=454713516 is handled. Duration 140 ms by bot id=8220477423
+Update id=454713517 is handled. Duration 117 ms by bot id=8220477423
+Update id=454713518 is handled. Duration 163 ms by bot id=8220477423
+Update id=454713519 is handled. Duration 107 ms by bot id=8220477423
+Update id=454713520 is handled. Duration 133 ms by bot id=8220477423
+Update id=454713521 is handled. Duration 139 ms by bot id=8220477423
+Update id=454713522 is handled. Duration 121 ms by bot id=8220477423
+Update id=454713523 is handled. Duration 142 ms by bot id=8220477423
+Update id=454713524 is handled. Duration 154 ms by bot id=8220477423
+Update id=454713525 is handled. Duration 145 ms by bot id=8220477423
+Update id=454713526 is handled. Duration 190 ms by bot id=8220477423
+Update id=454713527 is handled. Duration 162 ms by bot id=8220477423
+Update id=454713528 is handled. Duration 399 ms by bot id=8220477423
+Update id=454713529 is handled. Duration 649 ms by bot id=8220477423
+Update id=454713530 is handled. Duration 424 ms by bot id=8220477423
+Update id=454713531 is handled. Duration 611 ms by bot id=8220477423
+Update id=454713532 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713533 is handled. Duration 145 ms by bot id=8220477423
+Update id=454713534 is handled. Duration 243 ms by bot id=8220477423
+Update id=454713535 is handled. Duration 410 ms by bot id=8220477423
+Update id=454713536 is handled. Duration 567 ms by bot id=8220477423
+Update id=454713537 is handled. Duration 106 ms by bot id=8220477423
+Update id=454713538 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713539 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713540 is handled. Duration 125 ms by bot id=8220477423
+Update id=454713541 is handled. Duration 147 ms by bot id=8220477423
+Update id=454713542 is handled. Duration 141 ms by bot id=8220477423
+Update id=454713543 is handled. Duration 120 ms by bot id=8220477423
+Update id=454713544 is handled. Duration 285 ms by bot id=8220477423
+Update id=454713545 is handled. Duration 548 ms by bot id=8220477423
+Update id=454713546 is handled. Duration 643 ms by bot id=8220477423
+Update id=454713547 is handled. Duration 497 ms by bot id=8220477423
+Update id=454713548 is handled. Duration 121 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713549 is handled. Duration 265 ms by bot id=8220477423
+Update id=454713550 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713551 is handled. Duration 373 ms by bot id=8220477423
+Update id=454713552 is handled. Duration 293 ms by bot id=8220477423
+Update id=454713553 is handled. Duration 846 ms by bot id=8220477423
+Update id=454713554 is handled. Duration 227 ms by bot id=8220477423
+Update id=454713555 is handled. Duration 134 ms by bot id=8220477423
+Update id=454713556 is handled. Duration 99 ms by bot id=8220477423
+Update id=454713557 is handled. Duration 123 ms by bot id=8220477423
+Update id=454713558 is handled. Duration 88 ms by bot id=8220477423
+Update id=454713559 is handled. Duration 130 ms by bot id=8220477423
+Update id=454713560 is handled. Duration 422 ms by bot id=8220477423
+Update id=454713561 is handled. Duration 263 ms by bot id=8220477423
+Update id=454713562 is handled. Duration 298 ms by bot id=8220477423
+Update id=454713563 is handled. Duration 447 ms by bot id=8220477423
+Update id=454713564 is handled. Duration 615 ms by bot id=8220477423
+Update id=454713565 is handled. Duration 194 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713566 is handled. Duration 274 ms by bot id=8220477423
+Update id=454713567 is handled. Duration 237 ms by bot id=8220477423
+Update id=454713568 is handled. Duration 530 ms by bot id=8220477423
+Update id=454713569 is handled. Duration 396 ms by bot id=8220477423
+Update id=454713570 is handled. Duration 99 ms by bot id=8220477423
+Update id=454713571 is handled. Duration 161 ms by bot id=8220477423
+Update id=454713572 is handled. Duration 411 ms by bot id=8220477423
+Update id=454713573 is handled. Duration 135 ms by bot id=8220477423
+Update id=454713574 is handled. Duration 129 ms by bot id=8220477423
+Update id=454713575 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713576 is handled. Duration 128 ms by bot id=8220477423
+Update id=454713577 is handled. Duration 222 ms by bot id=8220477423
+Update id=454713578 is handled. Duration 610 ms by bot id=8220477423
+Update id=454713579 is handled. Duration 654 ms by bot id=8220477423
+Update id=454713580 is handled. Duration 821 ms by bot id=8220477423
+Update id=454713581 is handled. Duration 142 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713582 is handled. Duration 264 ms by bot id=8220477423
+Update id=454713583 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713584 is handled. Duration 261 ms by bot id=8220477423
+Update id=454713585 is handled. Duration 354 ms by bot id=8220477423
+Update id=454713586 is handled. Duration 431 ms by bot id=8220477423
+Update id=454713587 is handled. Duration 93 ms by bot id=8220477423
+Update id=454713588 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713589 is handled. Duration 106 ms by bot id=8220477423
+Update id=454713590 is handled. Duration 137 ms by bot id=8220477423
+Update id=454713591 is handled. Duration 99 ms by bot id=8220477423
+Update id=454713592 is handled. Duration 412 ms by bot id=8220477423
+Update id=454713593 is handled. Duration 146 ms by bot id=8220477423
+Update id=454713594 is handled. Duration 209 ms by bot id=8220477423
+Update id=454713595 is handled. Duration 292 ms by bot id=8220477423
+Update id=454713596 is handled. Duration 431 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 2.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0}
+DEBUG costs = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 660.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0, 'всего': 660.0}
+DEBUG totalcost = 660.0
+Update id=454713597 is handled. Duration 663 ms by bot id=8220477423
+Update id=454713598 is handled. Duration 111 ms by bot id=8220477423
+Update id=454713599 is handled. Duration 117 ms by bot id=8220477423
+Update id=454713600 is handled. Duration 141 ms by bot id=8220477423
+Update id=454713601 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713602 is handled. Duration 452 ms by bot id=8220477423
+Update id=454713603 is handled. Duration 362 ms by bot id=8220477423
+Update id=454713604 is handled. Duration 489 ms by bot id=8220477423
+Update id=454713605 is handled. Duration 190 ms by bot id=8220477423
+Update id=454713606 is handled. Duration 248 ms by bot id=8220477423
+Update id=454713607 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713608 is handled. Duration 427 ms by bot id=8220477423
+Update id=454713609 is handled. Duration 153 ms by bot id=8220477423
+Update id=454713610 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713611 is handled. Duration 255 ms by bot id=8220477423
+Update id=454713612 is handled. Duration 125 ms by bot id=8220477423
+Update id=454713613 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713614 is handled. Duration 127 ms by bot id=8220477423
+Update id=454713615 is handled. Duration 143 ms by bot id=8220477423
+Update id=454713616 is handled. Duration 213 ms by bot id=8220477423
+Update id=454713617 is handled. Duration 346 ms by bot id=8220477423
+Update id=454713618 is handled. Duration 440 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 998.0, 'вода': 0.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0}
+DEBUG costs = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 1696.6, 'вода': 0.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0, 'всего': 1696.6}
+DEBUG totalcost = 1696.6
+Update id=454713619 is handled. Duration 392 ms by bot id=8220477423
+Update id=454713620 is handled. Duration 111 ms by bot id=8220477423
+Update id=454713621 is handled. Duration 199 ms by bot id=8220477423
+Update id=454713622 is handled. Duration 269 ms by bot id=8220477423
+Update id=454713623 is handled. Duration 448 ms by bot id=8220477423
+Update id=454713624 is handled. Duration 529 ms by bot id=8220477423
+Update id=454713625 is handled. Duration 163 ms by bot id=8220477423
+Update id=454713626 is handled. Duration 119 ms by bot id=8220477423
+Update id=454713627 is handled. Duration 130 ms by bot id=8220477423
+Update id=454713628 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713629 is handled. Duration 106 ms by bot id=8220477423
+Update id=454713630 is handled. Duration 163 ms by bot id=8220477423
+Update id=454713631 is handled. Duration 236 ms by bot id=8220477423
+Update id=454713632 is handled. Duration 260 ms by bot id=8220477423
+Update id=454713633 is handled. Duration 173 ms by bot id=8220477423
+Update id=454713634 is handled. Duration 633 ms by bot id=8220477423
+Update id=454713635 is handled. Duration 213 ms by bot id=8220477423
+Update id=454713636 is handled. Duration 193 ms by bot id=8220477423
+Update id=454713637 is handled. Duration 158 ms by bot id=8220477423
+Update id=454713638 is handled. Duration 291 ms by bot id=8220477423
+Update id=454713639 is handled. Duration 146 ms by bot id=8220477423
+Update id=454713640 is handled. Duration 194 ms by bot id=8220477423
+Update id=454713641 is handled. Duration 271 ms by bot id=8220477423
+Update id=454713642 is handled. Duration 201 ms by bot id=8220477423
+Update id=454713643 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713644 is handled. Duration 400 ms by bot id=8220477423
+Update id=454713645 is handled. Duration 131 ms by bot id=8220477423
+Update id=454713646 is handled. Duration 131 ms by bot id=8220477423
+Update id=454713647 is handled. Duration 124 ms by bot id=8220477423
+Update id=454713648 is handled. Duration 700 ms by bot id=8220477423
+Update id=454713649 is handled. Duration 327 ms by bot id=8220477423
+Update id=454713650 is handled. Duration 616 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 1000.0, 'сухое молоко': 1000.0, 'шоколад': 1000.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 2.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 3.0}
+DEBUG costs = {'кофе': 1490.0, 'сухое молоко': 680.0, 'шоколад': 560.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 660.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 900.0, 'всего': 4290.0}
+DEBUG totalcost = 4290.0
+Update id=454713651 is handled. Duration 505 ms by bot id=8220477423
+Update id=454713652 is handled. Duration 454 ms by bot id=8220477423
+Update id=454713653 is handled. Duration 278 ms by bot id=8220477423
+Update id=454713654 is handled. Duration 441 ms by bot id=8220477423
+Update id=454713655 is handled. Duration 425 ms by bot id=8220477423
+Update id=454713656 is handled. Duration 500 ms by bot id=8220477423
+Update id=454713657 is handled. Duration 173 ms by bot id=8220477423
+Update id=454713658 is handled. Duration 111 ms by bot id=8220477423
+Update id=454713659 is handled. Duration 119 ms by bot id=8220477423
+Update id=454713660 is handled. Duration 165 ms by bot id=8220477423
+Update id=454713661 is handled. Duration 282 ms by bot id=8220477423
+Update id=454713662 is handled. Duration 310 ms by bot id=8220477423
+Update id=454713663 is handled. Duration 153 ms by bot id=8220477423
+Update id=454713664 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713665 is handled. Duration 131 ms by bot id=8220477423
+Update id=454713666 is handled. Duration 155 ms by bot id=8220477423
+Update id=454713667 is handled. Duration 447 ms by bot id=8220477423
+Update id=454713668 is handled. Duration 157 ms by bot id=8220477423
+Update id=454713669 is handled. Duration 137 ms by bot id=8220477423
+Update id=454713670 is handled. Duration 217 ms by bot id=8220477423
+Update id=454713671 is handled. Duration 150 ms by bot id=8220477423
+Update id=454713672 is handled. Duration 198 ms by bot id=8220477423
+Update id=454713673 is handled. Duration 291 ms by bot id=8220477423
+Update id=454713674 is handled. Duration 111 ms by bot id=8220477423
+Update id=454713675 is handled. Duration 213 ms by bot id=8220477423
+Update id=454713676 is handled. Duration 204 ms by bot id=8220477423
+Update id=454713677 is handled. Duration 157 ms by bot id=8220477423
+Update id=454713678 is handled. Duration 140 ms by bot id=8220477423
+Update id=454713679 is handled. Duration 192 ms by bot id=8220477423
+Update id=454713680 is handled. Duration 175 ms by bot id=8220477423
+Update id=454713681 is handled. Duration 235 ms by bot id=8220477423
+Update id=454713682 is handled. Duration 121 ms by bot id=8220477423
+Update id=454713683 is handled. Duration 131 ms by bot id=8220477423
+Update id=454713684 is handled. Duration 121 ms by bot id=8220477423
+Update id=454713685 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713686 is handled. Duration 105 ms by bot id=8220477423
+Update id=454713687 is handled. Duration 111 ms by bot id=8220477423
+Update id=454713688 is handled. Duration 209 ms by bot id=8220477423
+Update id=454713689 is handled. Duration 149 ms by bot id=8220477423
+Update id=454713690 is handled. Duration 100 ms by bot id=8220477423
+Update id=454713691 is handled. Duration 140 ms by bot id=8220477423
+Update id=454713692 is handled. Duration 242 ms by bot id=8220477423
+Update id=454713693 is handled. Duration 254 ms by bot id=8220477423
+Update id=454713694 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713695 is handled. Duration 135 ms by bot id=8220477423
+Update id=454713696 is handled. Duration 287 ms by bot id=8220477423
+Update id=454713697 is handled. Duration 375 ms by bot id=8220477423
+Update id=454713698 is handled. Duration 473 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 1000.0, 'сухое молоко': 1000.0, 'шоколад': 0.0, 'раф смесь': 1000.0, 'крышки': 3.0, 'стаканы': 2.0, 'размешиватели': 2.0, 'сахар': 998.0, 'вода': 0.0, 'салфетки': 2.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0}
+DEBUG costs = {'кофе': 1490.0, 'сухое молоко': 680.0, 'шоколад': 0.0, 'раф смесь': 610.0, 'крышки': 240.0, 'стаканы': 330.0, 'размешиватели': 380.0, 'сахар': 1696.6, 'вода': 0.0, 'салфетки': 60.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0, 'всего': 5486.6}
+DEBUG totalcost = 5486.6
+Update id=454713699 is handled. Duration 969 ms by bot id=8220477423
+Update id=454713700 is handled. Duration 222 ms by bot id=8220477423
+Update id=454713701 is handled. Duration 277 ms by bot id=8220477423
+Update id=454713702 is handled. Duration 173 ms by bot id=8220477423
+Update id=454713703 is handled. Duration 124 ms by bot id=8220477423
+Update id=454713704 is handled. Duration 312 ms by bot id=8220477423
+Update id=454713705 is handled. Duration 940 ms by bot id=8220477423
+Update id=454713706 is handled. Duration 1258 ms by bot id=8220477423
+Update id=454713707 is handled. Duration 229 ms by bot id=8220477423
+Update id=454713708 is handled. Duration 319 ms by bot id=8220477423
+Update id=454713709 is handled. Duration 108 ms by bot id=8220477423
+Update id=454713710 is handled. Duration 130 ms by bot id=8220477423
+Update id=454713711 is handled. Duration 299 ms by bot id=8220477423
+Update id=454713712 is handled. Duration 243 ms by bot id=8220477423
+Update id=454713713 is handled. Duration 152 ms by bot id=8220477423
+Update id=454713714 is handled. Duration 312 ms by bot id=8220477423
+Update id=454713715 is handled. Duration 546 ms by bot id=8220477423
+Update id=454713716 is handled. Duration 532 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 1000.0, 'вода': 0.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0}
+DEBUG costs = {'кофе': 0.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 1700.0, 'вода': 0.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 0.0, 'всего': 1700.0}
+DEBUG totalcost = 1700.0
+Update id=454713717 is handled. Duration 1196 ms by bot id=8220477423
+Update id=454713718 is handled. Duration 268 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713719 is handled. Duration 291 ms by bot id=8220477423
+Update id=454713720 is handled. Duration 116 ms by bot id=8220477423
+Update id=454713721 is handled. Duration 176 ms by bot id=8220477423
+Update id=454713722 is handled. Duration 213 ms by bot id=8220477423
+Update id=454713723 is handled. Duration 314 ms by bot id=8220477423
+Update id=454713724 is handled. Duration 602 ms by bot id=8220477423
+Update id=454713725 is handled. Duration 115 ms by bot id=8220477423
+Update id=454713726 is handled. Duration 109 ms by bot id=8220477423
+Update id=454713727 is handled. Duration 185 ms by bot id=8220477423
+Update id=454713728 is handled. Duration 215 ms by bot id=8220477423
+Update id=454713729 is handled. Duration 106 ms by bot id=8220477423
+Update id=454713730 is handled. Duration 123 ms by bot id=8220477423
+Update id=454713731 is handled. Duration 173 ms by bot id=8220477423
+Update id=454713732 is handled. Duration 140 ms by bot id=8220477423
+Update id=454713733 is handled. Duration 151 ms by bot id=8220477423
+Update id=454713734 is handled. Duration 544 ms by bot id=8220477423
+Update id=454713735 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713736 is handled. Duration 135 ms by bot id=8220477423
+Update id=454713737 is handled. Duration 102 ms by bot id=8220477423
+Update id=454713738 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713739 is handled. Duration 143 ms by bot id=8220477423
+Update id=454713740 is handled. Duration 103 ms by bot id=8220477423
+Update id=454713741 is handled. Duration 92 ms by bot id=8220477423
+Update id=454713742 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713743 is handled. Duration 114 ms by bot id=8220477423
+Update id=454713744 is handled. Duration 168 ms by bot id=8220477423
+Update id=454713745 is handled. Duration 202 ms by bot id=8220477423
+Update id=454713746 is handled. Duration 186 ms by bot id=8220477423
+Update id=454713747 is handled. Duration 163 ms by bot id=8220477423
+Update id=454713748 is handled. Duration 404 ms by bot id=8220477423
+Update id=454713749 is handled. Duration 426 ms by bot id=8220477423
+Update id=454713750 is handled. Duration 382 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 1000.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 1000.0, 'вода': 2.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 2.0, 'сиропы': 3.0}
+DEBUG costs = {'кофе': 1490.0, 'сухое молоко': 0.0, 'шоколад': 0.0, 'раф смесь': 0.0, 'крышки': 0.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 170.0, 'вода': 660.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 1500.0, 'сиропы': 900.0, 'всего': 4720.0}
+DEBUG totalcost = 4720.0
+Update id=454713751 is handled. Duration 955 ms by bot id=8220477423
+Update id=454713752 is handled. Duration 106 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Using proactor: IocpProactor
+Start polling
+Run polling for bot @coffeebudybot id=8220477423 - 'coffee_bot'
+Update id=454713753 is handled. Duration 215 ms by bot id=8220477423
+Update id=454713754 is handled. Duration 208 ms by bot id=8220477423
+Update id=454713755 is handled. Duration 376 ms by bot id=8220477423
+Update id=454713756 is handled. Duration 790 ms by bot id=8220477423
+Update id=454713757 is handled. Duration 133 ms by bot id=8220477423
+Update id=454713758 is handled. Duration 105 ms by bot id=8220477423
+Update id=454713759 is handled. Duration 101 ms by bot id=8220477423
+Update id=454713760 is handled. Duration 112 ms by bot id=8220477423
+Update id=454713761 is handled. Duration 159 ms by bot id=8220477423
+Update id=454713762 is handled. Duration 91 ms by bot id=8220477423
+Update id=454713763 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713764 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713765 is handled. Duration 122 ms by bot id=8220477423
+Update id=454713766 is handled. Duration 98 ms by bot id=8220477423
+Update id=454713767 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713768 is handled. Duration 94 ms by bot id=8220477423
+Update id=454713769 is handled. Duration 85 ms by bot id=8220477423
+Update id=454713770 is handled. Duration 473 ms by bot id=8220477423
+Update id=454713771 is handled. Duration 124 ms by bot id=8220477423
+Update id=454713772 is handled. Duration 125 ms by bot id=8220477423
+Update id=454713773 is handled. Duration 174 ms by bot id=8220477423
+Update id=454713774 is handled. Duration 132 ms by bot id=8220477423
+Update id=454713775 is handled. Duration 102 ms by bot id=8220477423
+Update id=454713776 is handled. Duration 126 ms by bot id=8220477423
+Update id=454713777 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713778 is handled. Duration 230 ms by bot id=8220477423
+Update id=454713779 is handled. Duration 90 ms by bot id=8220477423
+Update id=454713780 is handled. Duration 89 ms by bot id=8220477423
+Update id=454713781 is handled. Duration 88 ms by bot id=8220477423
+Update id=454713782 is handled. Duration 394 ms by bot id=8220477423
+Update id=454713783 is handled. Duration 89 ms by bot id=8220477423
+Update id=454713784 is handled. Duration 104 ms by bot id=8220477423
+Update id=454713785 is handled. Duration 91 ms by bot id=8220477423
+Update id=454713786 is handled. Duration 95 ms by bot id=8220477423
+Update id=454713787 is handled. Duration 90 ms by bot id=8220477423
+Update id=454713788 is handled. Duration 97 ms by bot id=8220477423
+Update id=454713789 is handled. Duration 185 ms by bot id=8220477423
+Update id=454713790 is handled. Duration 629 ms by bot id=8220477423
+Update id=454713791 is handled. Duration 272 ms by bot id=8220477423
+DEBUG suppliesdict = {'кофе': 1000.0, 'сухое молоко': 1000.0, 'шоколад': 1000.0, 'раф смесь': 1000.0, 'крышки': 2.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 2.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 2.0}
+DEBUG costs = {'кофе': 1490.0, 'сухое молоко': 680.0, 'шоколад': 560.0, 'раф смесь': 610.0, 'крышки': 160.0, 'стаканы': 0.0, 'размешиватели': 0.0, 'сахар': 0.0, 'вода': 660.0, 'салфетки': 0.0, 'влажные салфетки': 0.0, 'держатели двойные': 0.0, 'сиропы': 600.0, 'всего': 4760.0}
+DEBUG totalcost = 4760.0
+Update id=454713792 is handled. Duration 596 ms by bot id=8220477423
+Polling stopped
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8220477423)
+Polling stopped for bot @coffeebudybot id=8220477423 - 'coffee_bot'

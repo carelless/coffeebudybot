@@ -1,9 +1,13 @@
+<<<<<<< HEAD
 ---
 version: null
+=======
+>>>>>>> aab8b918f0b4cbcaf9ddddcb775281e92faa7ce8
 meta:
   environment: python
   toolchain:
     name: pip
+<<<<<<< HEAD
     version: 3.11
 
 build:
@@ -17,3 +21,10 @@ run:
 
 serviceType: compute
 
+=======
+    version: 3.12
+
+run:
+  scriptName: bot.py
+  persistenceMount: /data
+>>>>>>> aab8b918f0b4cbcaf9ddddcb775281e92faa7ce8
