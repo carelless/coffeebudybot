@@ -45,7 +45,7 @@
   <div class="metrics">
     <div class="metric">
       <div class="small">Сумма за выбранный период</div>
-      <div class="value">{{ totalcost }}</div>
+      <div class="value">{{ totalcost if totalcost else 'Данные не доступны' }}</div>	
       <div class="small">Отчётов: {{ reportcount }}</div>
     </div>
     
@@ -57,7 +57,8 @@
 
     <div class="metric">
       <div class="small">Точек в системе</div>
-      <div class="value">{{ locations|length }}</div>
+      <div class="value">{{ locations|length if locations else 0 }}</div>
+      <div class="value">{{ recentreports|length if recentreports else 0 }}</div>
       <div class="small">Последние записи: {{ recentreports|length }}</div>
     </div>
   </div>
@@ -129,8 +130,8 @@
           {% for r in recentreports %}
           <tr>
             <td>{{ r.id }}</td>
-            <td>{{ r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else "" }}</td>
-            <td>{{ r.location.name if r.location else "" }}</td>
+            <td>{{ r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else 'Дата не указана' }}</td>
+            <td>{{ r.location.name if r.location else 'Точка не указана' }}</td>
             <td>{{ r.total_cost or 0 }}</td>
             <td>{{ r.supplies|length if r.supplies is defined else (r.supplies_count if r.supplies_count is defined else 0) }}</td>
             <td>{{ getattr(r, 'notes', '') or '' }}</td>
@@ -147,20 +148,27 @@
 
   <!-- Вынес данные в JSON-переменную в отдельный script[type=application/json] элемент.
        Это убирает Jinja-выражение из чистого JS-кода и предотвращает ошибки редактора. -->
-  <script id="monthly-data" type="application/json">{{ monthlybylocation|tojson|safe }}</script>
+  <script id="monthly-data" type="application/json">
+  {{ monthlybylocation if monthlybylocation else '{}' | tojson | safe }}
+</script>
 
 <script>
   // Читаем JSON-данные из DOM (без прямых {{ ... }} в JS)
   const monthlyByLocation = (() => {
-    const el = document.getElementById('monthly-data');
-    if (!el) return {};
-    try {
-      return JSON.parse(el.textContent || el.innerText || '{}');
-    } catch (e) {
-      console.error("Не удалось распарсить monthlybylocation JSON:", e);
-      return {};
+  const el = document.getElementById('monthly-data');
+  if (!el) return {};
+  try {
+    const data = JSON.parse(el.textContent || el.innerText || '{}');
+    if (Object.keys(data).length === 0) {
+      console.warn("Данные для monthlyByLocation пусты.");
     }
-  })();
+    return data;
+  } catch (e) {
+    console.error("Не удалось распарсить monthlybylocation JSON:", e);
+    return {};
+  }
+})();
+
 
   // Принудительно нормализуем структуру: ожидаем массив {month: "YYYY-MM", coffee_kg: number}
   function normalizeMonthly(arr) {

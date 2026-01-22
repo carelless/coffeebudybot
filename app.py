@@ -28,11 +28,11 @@ def parse_date_str(s):
     raise ValueError(f"Unknown date format: {s}")
 
 
-@app.route("/")
+@app.route('/')
 def dashboard():
     db = SessionLocal()
     try:
-        # Параметры фильтрации из URL: ?start=01.01.2026&end=31.01.2026
+        # Параметры фильтрации из URL
         start_param = request.args.get("start", "")
         end_param = request.args.get("end", "")
 
@@ -40,7 +40,6 @@ def dashboard():
             if start_param:
                 start_date = parse_date_str(start_param)
             else:
-                # по умолчанию 30 дней назад
                 start_date = (datetime.now() - timedelta(days=30)).date()
             if end_param:
                 end_date = parse_date_str(end_param)
@@ -49,13 +48,13 @@ def dashboard():
         except ValueError as e:
             return f"Неверный формат даты: {e}", 400
 
-        # Переводим даты в диапазон datetime для сравнения с created_at (datetime)
+        # Переводим даты в диапазон datetime для фильтрации по created_at
         start_dt = datetime.combine(start_date, datetime.min.time())
         end_dt = datetime.combine(end_date, datetime.max.time())
 
         locations = get_all_locations()
 
-        # Отчёты за выбранный период (по умолчанию последние 30 дней)
+        # Отчёты за выбранный период
         recentreports = (
             db.query(CleaningReport)
             .options(joinedload(CleaningReport.location))
@@ -66,7 +65,7 @@ def dashboard():
             .all()
         )
 
-        # Общие метрики по выбранному периоду
+        # Общие метрики за период
         period_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).filter(
             CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
         ).scalar() or 0
@@ -74,10 +73,11 @@ def dashboard():
             CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
         ).scalar() or 0
 
-        # All-time метрики (всего в базе)
+        # All-time метрики
         all_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).scalar() or 0
         all_count = db.query(func.count(CleaningReport.id)).scalar() or 0
 
+        # Статистика по точкам
         locationstats = []
         for loc in locations:
             stats = get_location_summary(loc.name)
@@ -85,10 +85,13 @@ def dashboard():
                 locationstats.append(stats)
 
         currentyear = datetime.now().year
+
+        # Месячная статистика по точкам
         monthlybylocation = {}
         for loc in locations:
             monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name, currentyear)
 
+        # Выводим данные для отладки
         print(f"Locations: {locations}")
         print(f"Recent Reports: {recentreports}")
         print(f"Total Cost: {period_totalcost}")
@@ -96,23 +99,22 @@ def dashboard():
         print(f"All Total Cost: {all_totalcost}")
         print(f"All Report Count: {all_count}")
 
-
+        # Передаем данные в шаблон
         return render_template(
-    "dashboard.html",
-    locations=locations,
-    recentreports=recentreports,
-    totalcost=round(period_totalcost, 2),
-    reportcount=int(period_count),
-    all_totalcost=round(all_totalcost, 2),
-    all_reportcount=int(all_count),
-    locationstats=locationstats,
-    monthlybylocation=monthlybylocation,
-    currentyear=currentyear,
-    currentdate=datetime.now().strftime("%d.%m.%Y"),
-    start_date=start_date.strftime("%d.%m.%Y"),
-    end_date=end_date.strftime("%d.%m.%Y"),
-)
-
+            "dashboard.html",
+            locations=locations,
+            recentreports=recentreports,
+            totalcost=round(period_totalcost, 2),
+            reportcount=int(period_count),
+            all_totalcost=round(all_totalcost, 2),
+            all_reportcount=int(all_count),
+            locationstats=locationstats,
+            monthlybylocation=monthlybylocation,
+            currentyear=currentyear,
+            currentdate=datetime.now().strftime("%d.%m.%Y"),
+            start_date=start_date.strftime("%d.%m.%Y"),
+            end_date=end_date.strftime("%d.%m.%Y"),
+        )
 
     except Exception as e:
         return f"{str(e)}", 500
