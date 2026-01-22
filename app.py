@@ -95,6 +95,23 @@ def api_monthly_data(locationname):
 
 if __name__ == "__main__":
     init_db()  # создаст таблицы и добавит локации при необходимости
-    PORT = int(os.getenv("PORT", "5000"))
+
+    # Надёжно получить порт из окружения — учёт 'null', '' и некорректных значений
+    port_raw = os.getenv("PORT", "")
+    try:
+        if isinstance(port_raw, str) and port_raw.strip().lower() in ("", "null", "none"):
+            PORT = 80
+        else:
+            PORT = int(port_raw)
+    except Exception:
+        # Попытка взять альтернативный переменный контейнера, иначе fallback 80
+        try:
+            PORT = int(os.getenv("CONTAINER_PORT", "80"))
+        except Exception:
+            PORT = 80
+
     HOST = os.getenv("HOST", "0.0.0.0")
-    app.run(debug=True, host=HOST, port=PORT)
+    DEBUG = os.getenv("DEBUG", "0").strip().lower() in ("1", "true", "yes")
+
+    print(f"Запуск Flask: host={HOST} port={PORT} debug={DEBUG}")
+    app.run(debug=DEBUG, host=HOST, port=PORT)
