@@ -14,7 +14,14 @@ from database import (
 )
 
 app = Flask(__name__)
+
+# Инициализация логирования
 logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
+
+# Установка значений переменных окружения или значений по умолчанию
+HOST = os.getenv("HOST", "0.0.0.0")  # Значение по умолчанию "0.0.0.0"
+PORT = int(os.getenv("PORT", 80))  # Значение по умолчанию 80
+DEBUG = os.getenv("DEBUG", "0").strip().lower() in ("1", "true", "yes")  # Значение по умолчанию False
 
 @app.route('/api/reports')
 def api_reports():
@@ -57,7 +64,6 @@ def parse_date_str(s):
             continue
     raise ValueError(f"Unknown date format: {s}")
 
-
 @app.route('/')
 def dashboard():
     db = SessionLocal()
@@ -66,6 +72,9 @@ def dashboard():
         start_param = request.args.get("start", "")
         end_param = request.args.get("end", "")
 
+        # Логирование параметров
+        logging.info(f"Полученные параметры: start={start_param}, end={end_param}")
+
         # Инициализация переменных для логирования
         start_date = None
         end_date = None
@@ -73,15 +82,20 @@ def dashboard():
         period_totalcost = 0
 
         try:
+            # Проверка и обработка значений параметров
             if start_param:
+                logging.info(f"Попытка преобразовать start_param: {start_param}")
                 start_date = parse_date_str(start_param)
             else:
-                start_date = (datetime.now() - timedelta(days=30)).date()
+                start_date = (datetime.now() - timedelta(days=30)).date()  # По умолчанию последние 30 дней
+
             if end_param:
+                logging.info(f"Попытка преобразовать end_param: {end_param}")
                 end_date = parse_date_str(end_param)
             else:
-                end_date = datetime.now().date()
+                end_date = datetime.now().date()  # По умолчанию сегодняшняя дата
         except ValueError as e:
+            logging.error(f"Ошибка при парсинге дат: {e}")
             return f"Неверный формат даты: {e}", 400
 
         # Переводим даты в диапазон datetime для фильтрации по created_at
@@ -131,28 +145,18 @@ def dashboard():
 
 
 
+
+
 if __name__ == "__main__":
-    init_db()  # создаст таблицы и добавит локации при необходимости
+    # Инициализация базы данных
+    init_db()  # Создает таблицы и добавляет локации при необходимости
 
-    # Надёжно получить порт из окружения — учёт 'null', '' и некорректных значений
-    port_raw = os.getenv("PORT", "")
     try:
-        if isinstance(port_raw, str) and port_raw.strip().lower() in ("", "null", "none"):
-            PORT = 80
-        else:
-            PORT = int(port_raw)
-    except Exception:
-        # Попытка взять альтернативный переменный контейнера, иначе fallback 80
-        try:
-            PORT = int(os.getenv("CONTAINER_PORT", "80"))
-        except Exception:
-            PORT = 80
+        # Печатаем сообщение о запуске сервера
+        print(f"Запуск Flask: host={HOST} port={PORT} debug={DEBUG}")
+        
+        # Запуск Flask приложения
+        app.run(debug=DEBUG, host=HOST, port=PORT)  # Убедитесь, что сервер запущен
 
-    HOST = os.getenv("HOST", "0.0.0.0")
-    DEBUG = os.getenv("DEBUG", "0").strip().lower() in ("1", "true", "yes")
-
-    print(f"Запуск Flask: host={HOST} port={PORT} debug={DEBUG}")
-    app.run(debug=DEBUG, host=HOST, port=PORT)
-
-
-    
+    except Exception as e:
+        print(f"Ошибка при запуске приложения: {str(e)}")
