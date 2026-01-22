@@ -473,39 +473,34 @@ async def handle_location_choice(message: Message, state: FSMContext):
     await state.set_state(BeforePhotos.point)
 
 
-# --- ФОТО ДО: ОБЩИЙ ВИД ---
 @dp.message(BeforePhotos.point, F.photo)
 async def before_point_photo(message: Message, state: FSMContext):
+    # Получение file_id фотографии
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
     location = data.get("location") or user_location.get(
         message.from_user.id, "unknown"
     )
 
+    # Сохраняем первую фотографию в состоянии
     await state.update_data(point_photo=photo_id)
 
-    
+    # Сохраняем фото локально
     file_path = await save_photo_locally(bot, photo_id, "before_point", location)
     await state.update_data(point_photo_path=file_path)
 
+    # Ответ пользователю
     await message.answer(
         "✅ Принял общий вид локации ДО.\n"
         "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ДО обслуживания."
     )
+
+    # Переход к следующему состоянию для загрузки второй фотографии
     await state.set_state(BeforePhotos.machine_inside)
 
+    # Логирование для отслеживания
+    logging.info("Первая фотография успешно загружена, ожидаем вторую.")
 
-@dp.message(BeforePhotos.point)
-async def before_point_photo_wrong(message: Message):
-    await message.answer(
-        "Пожалуйста, отправьте фото общего вида локации ДО обслуживания."
-    )
-
-@dp.message(BeforePhotos.machine_inside)
-async def before_machine_inside_photo_wrong(message: Message):
-    await message.answer(
-        "Пожалуйста, отправьте фото ВНУТРИ кофемашины ДО обслуживания."
-    )
 
 
 # ========== ФОТО ПОСЛЕ ОБСЛУЖИВАНИЯ ==========
