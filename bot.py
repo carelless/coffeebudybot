@@ -329,6 +329,8 @@ class BeforePhotos(StatesGroup):
     point = State()  # общий вид локации ДО
     machine_inside = State()  # кофемашина внутри ДО
 
+class ChoosingLocation(StatesGroup):
+    waiting_for_location = State()  # Состояние ожидания выбора локации
 
 class AfterPhotos(StatesGroup):
     point = State()  # общий вид локации ПОСЛЕ
@@ -436,8 +438,32 @@ async def cmd_start(message: Message, state: FSMContext):
         reply_markup=kb,
     )
 
-    # Переход к следующему состоянию
+    # Переход к состоянию выбора локации
+    await state.set_state(ChoosingLocation.waiting_for_location)
+
+
+@dp.message(ChoosingLocation.waiting_for_location)
+async def handle_location_choice(message: Message, state: FSMContext):
+    # Сохраняем выбранную локацию в состоянии
+    location_name = message.text
+    user_id = message.from_user.id
+    await state.update_data(location=location_name)
+
+    # Логирование выбора локации
+    logging.info(f"Пользователь {user_id} выбрал локацию {location_name}")
+
+    # Ответ пользователю
+    await message.answer(
+        f"Локация выбрана: {location_name}. Теперь сделаем фото-отчёт ДО обслуживания."
+    )
+
+    # Переход к следующему состоянию — ожидание первого фото
     await state.set_state(BeforePhotos.point)
+
+@dp.message(ChoosingLocation.waiting_for_location)
+async def handle_location_choice_wrong(message: Message):
+    await message.answer("Пожалуйста, выбери одну из предложенных локаций.")
+
 
 
 @dp.message(BeforePhotos.point, F.photo)
