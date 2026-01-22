@@ -422,11 +422,13 @@ def get_cleanliness_inline_keyboard(report_id: int) -> InlineKeyboardMarkup:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
+    # Проверяем, разрешен ли доступ
     if not is_allowed_user(message.from_user.id):
         await message.answer("⛔ Доступ запрещён.")
         return
 
-    await state.clear()
+    # Начинаем новый процесс
+    await state.clear()  # Очищаем предыдущее состояние
 
     kb = get_locations_keyboard()
     await message.answer(
@@ -434,136 +436,75 @@ async def cmd_start(message: Message, state: FSMContext):
         reply_markup=kb,
     )
 
-
-# --- ВЫБОР ЛОКАЦИИ ---
-
-
-@dp.message(
-    F.text.in_(
-        {
-            "Фучика 68",
-            "Достоевского 63",
-            "Восстания 104",
-            "П. Лумумбы 47/1",
-            "Халтурина 8А",
-            "КСК",
-        }
-    )
-)
-async def handle_location_choice(message: Message, state: FSMContext):
-    if not is_allowed_user(message.from_user.id):
-        await message.answer("⛔ Доступ запрещён.")
-        return
-
-    user_id = message.from_user.id
-    location_name = message.text
-
-    user_location[user_id] = location_name
-
-    # сохраняем в state
-    await state.update_data(user_id=user_id, location=location_name)
-
-    await message.answer(
-        f"Локация выбрана: {location_name}\n"
-        f"Сейчас сделаем фото-отчёт ДО обслуживания.",
-        reply_markup=ReplyKeyboardRemove(),
-    )
-
-    await message.answer("Шаг 1/2. Загрузите фото точки ДО обслуживания.")
+    # Переход к следующему состоянию
     await state.set_state(BeforePhotos.point)
 
 
 @dp.message(BeforePhotos.point, F.photo)
 async def before_point_photo(message: Message, state: FSMContext):
-    # Получение file_id фотографии
+    # Получаем file_id фотографии
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
 
-    # Сохраняем первую фотографию в состоянии
+    # Сохраняем фото
     await state.update_data(point_photo=photo_id)
-
-    # Сохраняем фото локально
     file_path = await save_photo_locally(bot, photo_id, "before_point", location)
     await state.update_data(point_photo_path=file_path)
 
-    # Ответ пользователю
+    # Ответ пользователю и переход на следующее состояние
     await message.answer(
-        "✅ Принял общий вид локации ДО.\n"
-        "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ДО обслуживания."
+        "✅ Принял фото до обслуживания.\n"
+        "Шаг 2. Загрузите фото ВНУТРИ кофемашины."
     )
-
-    # Переход к следующему состоянию для загрузки второй фотографии
     await state.set_state(BeforePhotos.machine_inside)
 
-    # Логирование для отслеживания
-    logging.info("Первая фотография успешно загружена, ожидаем вторую.")
+    # Логирование
+    logging.info(f"Первое фото принято, переходим к следующему состоянию.")
 
 
-
-# ========== ФОТО ПОСЛЕ ОБСЛУЖИВАНИЯ ==========
-
-
-# --- ФОТО ПОСЛЕ: ОБЩИЙ ВИД ---
-@dp.message(AfterPhotos.point, F.photo)
-async def after_point_photo(message: Message, state: FSMContext):
+@dp.message(BeforePhotos.machine_inside, F.photo)
+async def before_machine_inside_photo(message: Message, state: FSMContext):
+    # Получаем file_id второго фото
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
 
-    await state.update_data(point_photo_after=photo_id)
+    # Сохраняем фото
+    await state.update_data(machine_inside_photo_before=photo_id)
+    file_path = await save_photo_locally(bot, photo_id, "before_inside", location)
+    await state.update_data(machine_inside_photo_before_path=file_path)
 
-    
-    file_path = await save_photo_locally(bot, photo_id, "after_point", location)
-    await state.update_data(point_photo_after_path=file_path)
-
+    # Переход к следующему шагу: подтверждение и отправка отчета
     await message.answer(
-        "✅ Принял общий вид локации ПОСЛЕ.\n"
-        "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
+        "✅ Принял фото ВНУТРИ кофемашины ДО.\n"
+        "Теперь все готово, если хотите, отправьте отчет."
     )
-    await state.set_state(AfterPhotos.machine_inside)
-
-# --- ФОТО ПОСЛЕ: ВНУТРИ КОФЕМАШИНЫ ---
-@dp.message(AfterPhotos.machine_inside, F.photo)
-async def after_machine_inside_photo(message: Message, state: FSMContext):
-    photo_id = message.photo[-1].file_id
-    data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
-
-    await state.update_data(machine_inside_photo_after=photo_id)
-
-    
-    file_path = await save_photo_locally(bot, photo_id, "after_inside", location)
-    await state.update_data(machine_inside_photo_after_path=file_path)
-
-    # формируем превью расходников и кнопку подтверждения отчёта
-    data = await state.get_data()
-    supplies = data.get("supplies", [])
-    location_text = data.get("location") or user_location.get(
-        message.from_user.id, "неизвестно"
-    )
-
-    supplies_text = format_supplies_text(supplies)
-
-
-    keyboard = get_fill_finish_keyboard()
-
-    await message.answer(
-        "✅ Принял фото ВНУТРИ кофемашины ПОСЛЕ.\n"
-        "✅ Фото-отчёт ПОСЛЕ завершён!\n\n"
-        f"📍 Локация: {location_text}\n"
-        f"📦 Расходники:\n{supplies_text}\n\n"
-        "⬇️ Проверь данные и нажми кнопку, чтобы отправить отчёт.",
-        reply_markup=keyboard,
-    )
-
     await state.set_state(FinalReport.confirmation)
+
+    # Логирование
+    logging.info(f"Второе фото принято, завершаем процесс.")
+
+@dp.message(FinalReport.confirmation)
+async def confirm_report(message: Message, state: FSMContext):
+    data = await state.get_data()
+    location = data.get("location")
+    supplies = data.get("supplies")
+    total_cost = data.get("total_cost")
+
+    # Обработка завершения
+    await message.answer(
+        f"📍 Локация: {location}\n"
+        f"📦 Расходники: {supplies}\n"
+        f"💰 Общие затраты: {total_cost} ₽\n\n"
+        "Отчет отправлен! Спасибо за работу."
+    )
+
+    # Очистка состояния
+    await state.finish()
+
+    logging.info(f"Отчет успешно отправлен для локации {location}. Завершаем сессию.")
+
 
 
 @dp.message(AfterPhotos.machine_inside)
