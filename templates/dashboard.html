@@ -37,43 +37,41 @@
     <header>
       <div>
         <h1>Панель отчётов</h1>
-        <div class="small">Дата генерации: {{ currentdate }} · Год: {{ currentyear }}</div>
-      </div>
+<div class="small">Дата генерации: {{ currentdate }} · Год: {{ currentyear }}</div>
 
-      <div class="top-actions">
-        <form class="inline" method="get" action="{{ url_for('dashboard') }}">
-          <label for="start">Период с</label>
-          <input id="start" name="start" type="text" placeholder="dd.mm.YYYY" value="{{ start_date }}" />
-          <label for="end">по</label>
-          <input id="end" name="end" type="text" placeholder="dd.mm.YYYY" value="{{ end_date }}" />
-          <button class="btn" type="submit">Применить</button>
-        </form>
+<div class="top-actions">
+  <form class="inline" method="get" action="{{ url_for('dashboard') }}">
+    <label for="start">Период с</label>
+    <input id="start" name="start" type="text" placeholder="dd.mm.YYYY" value="{{ start_date }}" />
+    <label for="end">по</label>
+    <input id="end" name="end" type="text" placeholder="dd.mm.YYYY" value="{{ end_date }}" />
+    <button class="btn" type="submit">Применить</button>
+  </form>
 
-        <a class="btn ghost" href="{{ url_for('dashboard') }}">Сбросить</a>
-        <a class="btn" id="exportBtn" href="{{ url_for('export_csv') }}?start={{ start_date }}&end={{ end_date }}">Экспорт CSV</a>
-      </div>
-    </header>
+  <a class="btn ghost" href="{{ url_for('dashboard') }}">Сбросить</a>
+  <a class="btn" id="exportBtn" href="{{ url_for('export_csv') }}?start={{ start_date }}&end={{ end_date }}">Экспорт CSV</a>
+</div>
 
-    <section class="card">
-      <div class="metrics">
-        <div class="metric">
-          <div class="small">Сумма за выбранный период</div>
-          <div class="value">{{ totalcost }}</div>
-          <div class="small">Отчётов: {{ reportcount }}</div>
-        </div>
+<section class="card">
+  <div class="metrics">
+    <div class="metric">
+      <div class="small">Сумма за выбранный период</div>
+      <div class="value">{{ totalcost }}</div>
+      <div class="small">Отчётов: {{ reportcount }}</div>
+    </div>
 
-        <div class="metric">
-          <div class="small">Всего (all-time)</div>
-          <div class="value">{{ all_totalcost }}</div>
-          <div class="small">Отчётов всего: {{ all_reportcount }}</div>
-        </div>
+    <div class="metric">
+      <div class="small">Всего (all-time)</div>
+      <div class="value">{{ all_totalcost }}</div>
+      <div class="small">Отчётов всего: {{ all_reportcount }}</div>
+    </div>
 
-        <div class="metric">
-          <div class="small">Точек в системе</div>
-          <div class="value">{{ locations|length }}</div>
-          <div class="small">Последние записи: {{ recentreports|length }}</div>
-        </div>
-      </div>
+    <div class="metric">
+      <div class="small">Точек в системе</div>
+      <div class="value">{{ locations|length }}</div>
+      <div class="small">Последние записи: {{ recentreports|length }}</div>
+    </div>
+  </div>
     </section>
 
     <section class="card">
