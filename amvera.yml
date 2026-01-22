@@ -1,4 +1,4 @@
----
+# amvera.yml (рекомендуемый)
 version: null
 meta:
   environment: python
@@ -11,7 +11,9 @@ build:
   useCache: true
 
 run:
-  scriptName: app.py
+  # Пустой scriptName, используем command
+  scriptName: ""
+  command: gunicorn -w 2 -b 0.0.0.0:${PORT:-80} app:app
   persistenceMount: /data
   containerPort: 80
 
