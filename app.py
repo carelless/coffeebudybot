@@ -146,6 +146,9 @@ def api_monthly_data(locationname):
     data = get_monthly_supplies_by_location(locationname, datetime.now().year)
     return jsonify(data)
 
+@app.route("/health")
+def health():
+    return "ok", 200
 
 @app.route("/export")
 def export_csv():
@@ -232,3 +235,6 @@ if __name__ == "__main__":
 
     print(f"Запуск Flask: host={HOST} port={PORT} debug={DEBUG}")
     app.run(debug=DEBUG, host=HOST, port=PORT)
+
+
+    

@@ -34,6 +34,9 @@ load_dotenv()
 
 API_TOKEN = os.getenv("API_TOKEN")
 ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "0"))
+HOST = os.getenv("HOST", "0.0.0.0")  # Если переменная не указана, используем 0.0.0.0 по умолчанию
+PORT = os.getenv("PORT", "5000")
+
 
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
