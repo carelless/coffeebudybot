@@ -432,7 +432,7 @@ async def cmd_start(message: Message, state: FSMContext):
     # Начинаем новый процесс
     await state.clear()  # Очищаем предыдущее состояние
 
-    kb = get_locations_keyboard()
+    kb = get_locations_keyboard()  # Кнопки для выбора локации
     await message.answer(
         "Привет! Выбери локацию, на которой ты сейчас обслуживаешься:",
         reply_markup=kb,
@@ -441,24 +441,21 @@ async def cmd_start(message: Message, state: FSMContext):
     # Переход к состоянию выбора локации
     await state.set_state(ChoosingLocation.waiting_for_location)
 
-
 @dp.message(ChoosingLocation.waiting_for_location)
 async def handle_location_choice(message: Message, state: FSMContext):
-    # Сохраняем выбранную локацию в состоянии
+    # Сохраняем выбранную локацию
     location_name = message.text
-    user_id = message.from_user.id
     await state.update_data(location=location_name)
 
     # Логирование выбора локации
-    logging.info(f"Пользователь {user_id} выбрал локацию {location_name}")
+    logging.info(f"Пользователь выбрал локацию {location_name}")
 
-    # Ответ пользователю
-    await message.answer(
-        f"Локация выбрана: {location_name}. Теперь сделаем фото-отчёт ДО обслуживания."
-    )
+    await message.answer(f"Локация выбрана: {location_name}. Теперь сделаем фото-отчёт ДО обслуживания.")
 
     # Переход к следующему состоянию — ожидание первого фото
     await state.set_state(BeforePhotos.point)
+
+
 
 @dp.message(ChoosingLocation.waiting_for_location)
 async def handle_location_choice_wrong(message: Message):
@@ -487,6 +484,7 @@ async def before_point_photo(message: Message, state: FSMContext):
 
     # Логирование
     logging.info(f"Первое фото принято, переходим к следующему состоянию.")
+
 
 
 @dp.message(BeforePhotos.machine_inside, F.photo)
@@ -547,21 +545,14 @@ async def after_machine_inside_photo_wrong(message: Message):
 # --- ОБСЛУЖИВАНИЕ: КНОПКА "НАЧАТЬ ОБСЛУЖИВАНИЕ" ---
 
 
-@dp.message(ServiceProcess.waiting_start, F.text == "Начать обслуживание")
+@dp.message(BeforePhotos.machine_inside, F.text == "Начать обслуживание")
 async def start_service(message: Message, state: FSMContext):
-    # фиксируем время начала уборки
-    await state.update_data(
-        start_clean_time=datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-    )
-    started_kb = ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="Запущено")]],
-        resize_keyboard=True,
-    )
-
     await message.answer(
-        "Запустите автоматическую промывку кофемашины.\n"
-        "Когда запустите промывку, нажми кнопку «Запущено».",
-        reply_markup=started_kb,
+        "Запустите автоматическую промывку кофемашины.\nКогда промывка будет запущена, нажмите кнопку «Запущено».",
+        reply_markup=ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text="Запущено")]],
+            resize_keyboard=True,
+        ),
     )
 
     await state.set_state(ServiceProcess.washing)
@@ -598,8 +589,8 @@ async def washing_started(message: Message, state: FSMContext):
     )
 
     await message.answer(cleaning_text, reply_markup=finish_clean_kb)
-
     await state.set_state(ServiceProcess.cleaning)
+
 
 
 @dp.message(ServiceProcess.washing)
@@ -619,12 +610,12 @@ async def cleaning_finished(message: Message, state: FSMContext):
     )
 
     await message.answer(
-        "Уборка на локации завершена.\n"
-        "Дальше заполним расходные материалы и ингредиенты.",
+        "Уборка на локации завершена.\nДальше заполним расходные материалы и ингредиенты.",
         reply_markup=supplies_button_kb,
     )
 
     await state.set_state(SuppliesFill.waiting_button)
+
 
 
 @dp.message(ServiceProcess.cleaning)
@@ -660,21 +651,30 @@ async def supplies_start_wrong(message: Message):
 # --- РАСХОДНИКИ: ВЫБОР ПОЗИЦИИ ---
 
 
+@dp.message(SuppliesFill.waiting_button, F.text == "Заполнить расходники и ингредиенты")
+async def supplies_start(message: Message, state: FSMContext):
+    await message.answer(
+        "Сначала используйте расходные материалы и ингредиенты из остатков на локации.\nВыберите, что вы заполняете:",
+        reply_markup=get_supplies_keyboard(),
+    )
+    await state.set_state(SuppliesFill.choosing_item)
+
 @dp.message(SuppliesFill.choosing_item, F.text.in_(SUPPLIES_LABELS))
 async def supplies_choose_item(message: Message, state: FSMContext):
     label = message.text
-    key = LABEL_TO_KEY.get(label)  # "Кофе" -> "кофе"
+    key = LABEL_TO_KEY.get(label)
     if not key:
-        await message.answer("Пожалуйста, выбери расходник из списка кнопок.")
+        await message.answer("Пожалуйста, выбери расходник из списка.")
         return
 
     await state.update_data(current_item=key)
 
     await message.answer(
-        f"Укажи количество для «{label}» (число).",
+        f"Укажите количество для «{label}» (например, 1000 или 500.5).",
         reply_markup=ReplyKeyboardRemove(),
     )
     await state.set_state(SuppliesFill.entering_quantity)
+
 
 
 
@@ -780,27 +780,19 @@ async def supplies_fill_more(message: Message, state: FSMContext):
 @dp.message(SuppliesFill.after_item, F.text == "Завершить заполнение")
 async def supplies_finish(message: Message, state: FSMContext):
     data = await state.get_data()
-    supplies: List[Dict[str, Any]] = data.get("supplies", [])
+    supplies = data.get("supplies", [])
     location_text = user_location.get(message.from_user.id, "неизвестная локация")
 
-    if supplies:
-        lines = [f"Локация: {location_text}", "Введённые расходники:"]
-        for s in supplies:
-            lines.append(f"- {s['item']}: {s['qty']}")
-        text = "\n".join(lines)
-    else:
-        text = "Расходники не были введены."
+    # Формирование отчета
+    supplies_text = format_supplies_text(supplies)
 
     await message.answer(
-        text
-        + "\n\n✅ Заполнение завершено!\nТеперь сделаем фото-отчёт ПОСЛЕ обслуживания.",
+        f"Локация: {location_text}\nРасходники: {supplies_text}\n\n✅ Заполнение завершено! Теперь сделаем фото-отчёт ПОСЛЕ обслуживания.",
         reply_markup=ReplyKeyboardRemove(),
     )
-    # ← КЛЮЧЕВОЕ: сохраняем данные для финала
-    await state.update_data(location=location_text, supplies=supplies)
 
-    await message.answer("📸 Шаг 1/2 ПОСЛЕ. Загрузите фото точки ПОСЛЕ обслуживания.")
-    await state.set_state(AfterPhotos.point)  # ← Переход к новым фото
+    # Переход к фото ПОСЛЕ
+    await state.set_state(AfterPhotos.point)
 
 # Фото кофемашины внутри ПОСЛЕ
 @dp.message(AfterPhotos.machine_inside, F.photo)
