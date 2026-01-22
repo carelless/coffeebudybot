@@ -89,24 +89,30 @@ def dashboard():
         for loc in locations:
             monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name, currentyear)
 
+        print(f"Locations: {locations}")
+        print(f"Recent Reports: {recentreports}")
+        print(f"Total Cost: {period_totalcost}")
+        print(f"Report Count: {period_count}")
+        print(f"All Total Cost: {all_totalcost}")
+        print(f"All Report Count: {all_count}")
+
+
         return render_template(
-            "dashboard.html",
-            locations=locations,
-            recentreports=recentreports,
-            # периодные метрики
-            totalcost=round(period_totalcost, 2),
-            reportcount=int(period_count),
-            # all-time метрики
-            all_totalcost=round(all_totalcost, 2),
-            all_reportcount=int(all_count),
-            locationstats=locationstats,
-            monthlybylocation=monthlybylocation,
-            currentyear=currentyear,
-            currentdate=datetime.now().strftime("%d.%m.%Y"),
-            # echo params so template can show active range
-            start_date=start_date.strftime("%d.%m.%Y"),
-            end_date=end_date.strftime("%d.%m.%Y"),
-        )
+    "dashboard.html",
+    locations=locations,
+    recentreports=recentreports,
+    totalcost=round(period_totalcost, 2),
+    reportcount=int(period_count),
+    all_totalcost=round(all_totalcost, 2),
+    all_reportcount=int(all_count),
+    locationstats=locationstats,
+    monthlybylocation=monthlybylocation,
+    currentyear=currentyear,
+    currentdate=datetime.now().strftime("%d.%m.%Y"),
+    start_date=start_date.strftime("%d.%m.%Y"),
+    end_date=end_date.strftime("%d.%m.%Y"),
+)
+
 
     except Exception as e:
         return f"{str(e)}", 500

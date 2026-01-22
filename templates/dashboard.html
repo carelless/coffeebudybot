@@ -2,6 +2,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Dashboard — Панель отчетов</title>
@@ -39,19 +40,7 @@
         <h1>Панель отчётов</h1>
 <div class="small">Дата генерации: {{ currentdate }} · Год: {{ currentyear }}</div>
 
-<div class="top-actions">
-  <form class="inline" method="get" action="{{ url_for('dashboard') }}">
-    <label for="start">Период с</label>
-    <input id="start" name="start" type="text" placeholder="dd.mm.YYYY" value="{{ start_date }}" />
-    <label for="end">по</label>
-    <input id="end" name="end" type="text" placeholder="dd.mm.YYYY" value="{{ end_date }}" />
-    <button class="btn" type="submit">Применить</button>
-  </form>
-
-  <a class="btn ghost" href="{{ url_for('dashboard') }}">Сбросить</a>
-  <a class="btn" id="exportBtn" href="{{ url_for('export_csv') }}?start={{ start_date }}&end={{ end_date }}">Экспорт CSV</a>
-</div>
-
+<!-- Метрики -->
 <section class="card">
   <div class="metrics">
     <div class="metric">
@@ -59,7 +48,7 @@
       <div class="value">{{ totalcost }}</div>
       <div class="small">Отчётов: {{ reportcount }}</div>
     </div>
-
+    
     <div class="metric">
       <div class="small">Всего (all-time)</div>
       <div class="value">{{ all_totalcost }}</div>
@@ -72,7 +61,7 @@
       <div class="small">Последние записи: {{ recentreports|length }}</div>
     </div>
   </div>
-    </section>
+</section>
 
     <section class="card">
       <h3>Графики</h3>
