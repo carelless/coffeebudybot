@@ -501,15 +501,18 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
     file_path = await save_photo_locally(bot, photo_id, "before_inside", location)
     await state.update_data(machine_inside_photo_before_path=file_path)
 
-    # Переход к следующему шагу: подтверждение и отправка отчета
+    # Ответ пользователю
     await message.answer(
         "✅ Принял фото ВНУТРИ кофемашины ДО.\n"
-        "Теперь все готово, если хотите, отправьте отчет."
+        "Шаг 2/2. Теперь загрузи фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
     )
-    await state.set_state(FinalReport.confirmation)
+
+    # Переход к следующему состоянию для второго фото (ПОСЛЕ обслуживания)
+    await state.set_state(AfterPhotos.machine_inside)
 
     # Логирование
-    logging.info(f"Второе фото принято, завершаем процесс.")
+    logging.info(f"Второе фото принято, переходим к загрузке фото ПОСЛЕ.")
+
 
 @dp.message(FinalReport.confirmation)
 async def confirm_report(message: Message, state: FSMContext):
@@ -804,22 +807,18 @@ async def supplies_finish(message: Message, state: FSMContext):
 async def after_machine_inside_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
 
+    # Сохраняем фото
     await state.update_data(machine_inside_photo_after=photo_id)
 
-    
     file_path = await save_photo_locally(bot, photo_id, "after_inside", location)
     await state.update_data(machine_inside_photo_after_path=file_path)
 
-    # здесь уже формируем превью расходников и кнопку подтверждения отчёта
+    # Формируем превью расходников и кнопку подтверждения отчёта
     data = await state.get_data()
     supplies = data.get("supplies", [])
-    location_text = data.get("location") or user_location.get(
-        message.from_user.id, "неизвестно"
-    )
+    location_text = data.get("location") or user_location.get(message.from_user.id, "неизвестно")
 
     supplies_text = (
         "\n".join([f" • {s['item']}: {s['qty']}" for s in supplies])
@@ -839,6 +838,7 @@ async def after_machine_inside_photo(message: Message, state: FSMContext):
     )
 
     await state.set_state(FinalReport.confirmation)
+
 
 
 def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
@@ -904,6 +904,7 @@ async def admin_rate_cleanliness(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "confirmreport")
 async def save_report(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
     print("🟢 SAVE_REPORT ВЫЗВАНА!")
     print(f"🟡 callback.data = {callback.data}")
     current_state = await state.get_state()
