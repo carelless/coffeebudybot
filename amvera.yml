@@ -11,7 +11,7 @@ build:
   useCache: true
 
 run:
-  scriptName: bot.py
+  scriptName: app.py
   persistenceMount: /data
   containerPort: 80
 
