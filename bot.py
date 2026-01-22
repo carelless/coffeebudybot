@@ -443,8 +443,13 @@ async def cmd_start(message: Message, state: FSMContext):
 
 @dp.message(ChoosingLocation.waiting_for_location)
 async def handle_location_choice(message: Message, state: FSMContext):
-    # Сохраняем выбранную локацию
+    # Проверяем, есть ли такая локация
     location_name = message.text
+    if location_name not in ["Фучика 68", "Достоевского 63", "Восстания 104", "П. Лумумбы 47/1", "Халтурина 8А", "КСК"]:
+        await message.answer("Пожалуйста, выбери одну из предложенных локаций.")
+        return
+
+    # Сохраняем выбранную локацию
     await state.update_data(location=location_name)
 
     # Логирование выбора локации
@@ -480,10 +485,13 @@ async def before_point_photo(message: Message, state: FSMContext):
         "✅ Принял фото до обслуживания.\n"
         "Шаг 2. Загрузите фото ВНУТРИ кофемашины."
     )
+
+    # Переход к следующему состоянию для второго фото (ПОСЛЕ обслуживания)
     await state.set_state(BeforePhotos.machine_inside)
 
     # Логирование
     logging.info(f"Первое фото принято, переходим к следующему состоянию.")
+
 
 
 
@@ -502,14 +510,12 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
     # Ответ пользователю
     await message.answer(
         "✅ Принял фото ВНУТРИ кофемашины ДО.\n"
-        "Шаг 2/2. Теперь загрузи фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
+        "Теперь завершите обслуживание и загрузите фото ПОСЛЕ."
     )
 
-    # Переход к следующему состоянию для второго фото (ПОСЛЕ обслуживания)
-    await state.set_state(AfterPhotos.machine_inside)
+    # Переход к состоянию, где пользователь завершает обслуживание
+    await state.set_state(ServiceProcess.cleaning)  # Переход к состоянию "Завершить уборку"
 
-    # Логирование
-    logging.info(f"Второе фото принято, переходим к загрузке фото ПОСЛЕ.")
 
 
 @dp.message(FinalReport.confirmation)
@@ -531,6 +537,7 @@ async def confirm_report(message: Message, state: FSMContext):
     await state.finish()
 
     logging.info(f"Отчет успешно отправлен для локации {location}. Завершаем сессию.")
+
 
 
 
@@ -590,6 +597,7 @@ async def washing_started(message: Message, state: FSMContext):
 
     await message.answer(cleaning_text, reply_markup=finish_clean_kb)
     await state.set_state(ServiceProcess.cleaning)
+
 
 
 
@@ -710,8 +718,9 @@ async def supplies_enter_quantity(message: Message, state: FSMContext):
 
     except ValueError:
         await message.answer(
-            "❌ Неверный формат. Введи число (например: 1000 или 500.5)"
+            "❌ Неверный формат. Введите количество как число (например: 1000 или 500.5)."
         )
+
 
 
 
