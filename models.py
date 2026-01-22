@@ -3,6 +3,23 @@ from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, 
 from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 import os
 
+
+
+# models.py
+from sqlalchemy import Column, Integer, String
+from sqlalchemy.orm import relationship
+from database import Base  # Убедитесь, что Base импортирован
+
+class User(Base):
+    __tablename__ = "users"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True)
+    password = Column(String)  # Здесь будет храниться хешированный пароль
+
+    # Другие атрибуты, если нужно
+
+
 # ============ НАСТРОЙКА БД (SQLite) ============
 Base = declarative_base()
 

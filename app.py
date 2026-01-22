@@ -1,11 +1,38 @@
 from flask import Flask, render_template, jsonify
 from datetime import datetime, timedelta
 from sqlalchemy.orm import joinedload
-
+from database import SessionLocal  # Импортируем SessionLocal
 from models import SessionLocal, CleaningReport
 from database import get_all_reports, get_location_stats, get_all_locations, get_monthly_supplies_by_location
+from datetime import datetime, timedelta
+from werkzeug.security import generate_password_hash, check_password_hash
 
+from models import User
+
+thirty_days_ago = datetime.now() - timedelta(days=30)
+db = SessionLocal()
 app = Flask(__name__)
+
+def register_user(username: str, password: str):
+    hashed_password = generate_password_hash(password)  # Хешируем пароль
+    new_user = User(username=username, password=hashed_password)  # Сохраняем пользователя
+    db.session.add(new_user)
+    db.session.commit()
+
+def check_user_password(user: User, password: str) -> bool:
+    return check_password_hash(user.password, password)  # Проверяем пароль
+
+def get_reports(page: int = 1, page_size: int = 50):
+    offset = (page - 1) * page_size
+    return (
+        db.query(CleaningReport)
+        .options(joinedload(CleaningReport.location))
+        .filter(CleaningReport.created_at >= thirty_days_ago)
+        .order_by(CleaningReport.created_at.desc())
+        .limit(page_size)
+        .offset(offset)
+        .all()
+    )
 
 
 @app.route("/")
@@ -16,14 +43,8 @@ def dashboard():
 
         thirty_days_ago = datetime.now() - timedelta(days=30)
 
-        recentreports = (
-            db.query(CleaningReport)
-            .options(joinedload(CleaningReport.location))
-            .filter(CleaningReport.created_at >= thirty_days_ago)
-            .order_by(CleaningReport.created_at.desc())
-            .limit(50)
-            .all()
-        )
+        page_number = 1  # Укажите номер страницы, которую хотите загрузить
+        recentreports = get_reports(page=page_number, page_size=50)  # Загружаем только 50 записей за раз
 
         recentreports_by_location = {}
         for r in recentreports:
