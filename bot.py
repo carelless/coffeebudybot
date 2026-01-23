@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from datetime import datetime
 
+from dotenv import load_dotenv
+from aiogram.utils import executor
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -21,7 +23,7 @@ from aiogram.types import (
     CallbackQuery,
 )
 
-from dotenv import load_dotenv
+
 
 print("BOT BUILD 2026-01-16 13:49")
 
@@ -34,15 +36,14 @@ load_dotenv()
 
 API_TOKEN = os.getenv("API_TOKEN")
 ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "0"))
-HOST = os.getenv("HOST", "0.0.0.0")  # Если переменная не указана, используем 0.0.0.0 по умолчанию
-PORT = os.getenv("PORT", "80")
-
 
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
 if not ADMIN_CHAT_ID:
     raise RuntimeError("ADMIN_CHAT_ID is not set")
 
+
+logging.basicConfig(level=logging.INFO)
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()

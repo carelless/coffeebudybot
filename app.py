@@ -3,24 +3,18 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 import os
-import csv
-import io
 import logging
 from models import SessionLocal, CleaningReport, init_db
-from database import (
-    get_all_locations,
-    get_monthly_supplies_by_location,
-    get_location_summary,
-)
+from database import get_all_locations
 
 app = Flask(__name__)
 
-# Инициализация логирования
+# Настройка логирования
 logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
 
 # Установка значений переменных окружения или значений по умолчанию
-HOST = os.getenv("HOST", "0.0.0.0")  # Значение по умолчанию "0.0.0.0"
-PORT = int(os.getenv("PORT", 80))  # Значение по умолчанию 80
+HOST = os.getenv("HOST", "0.0.0.0")  # Если переменная не указана, используем 0.0.0.0 по умолчанию
+PORT = int(os.getenv("PORT", 5000))  # Значение по умолчанию 5000
 DEBUG = os.getenv("DEBUG", "0").strip().lower() in ("1", "true", "yes")  # Значение по умолчанию False
 
 @app.route('/api/reports')
@@ -54,15 +48,19 @@ def api_reports():
         db.close()
 
 def parse_date_str(s):
-    """Ожидаемый формат dd.mm.YYYY. Вернёт datetime.date."""
+    """Ожидаемый формат dd.mm.YYYY. Вернёт datetime.date в формате yyyy-mm-dd."""
     if not s:
         return None
-    for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
+    logging.info(f"Попытка преобразовать строку даты: {s}")
+    for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):  # Добавляем поддержку формата dd.mm.YYYY
         try:
+            logging.info(f"Используем формат {fmt} для преобразования даты.")
             return datetime.strptime(s, fmt).date()
-        except Exception:
+        except ValueError:
+            logging.error(f"Ошибка при преобразовании даты с форматом {fmt}.")
             continue
     raise ValueError(f"Unknown date format: {s}")
+
 
 @app.route('/')
 def dashboard():
@@ -101,6 +99,9 @@ def dashboard():
         # Переводим даты в диапазон datetime для фильтрации по created_at
         start_dt = datetime.combine(start_date, datetime.min.time())
         end_dt = datetime.combine(end_date, datetime.max.time())
+
+        # Логирование запроса
+        logging.info(f"Фильтрация отчетов за период: {start_dt} - {end_dt}")
 
         locations = get_all_locations()
 
@@ -143,20 +144,9 @@ def dashboard():
     finally:
         db.close()
 
-
-
-
-
 if __name__ == "__main__":
-    # Инициализация базы данных
-    init_db()  # Создает таблицы и добавляет локации при необходимости
-
     try:
-        # Печатаем сообщение о запуске сервера
-        print(f"Запуск Flask: host={HOST} port={PORT} debug={DEBUG}")
-        
-        # Запуск Flask приложения
-        app.run(debug=DEBUG, host=HOST, port=PORT)  # Убедитесь, что сервер запущен
-
+        print(f"Запуск Flask: host={HOST} port={PORT}")
+        app.run(debug=True, host=HOST, port=PORT)
     except Exception as e:
         print(f"Ошибка при запуске приложения: {str(e)}")
