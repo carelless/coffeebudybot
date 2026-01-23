@@ -5,9 +5,10 @@ from sqlalchemy import func
 import os
 import logging
 from models import SessionLocal, CleaningReport, init_db
-from database import get_all_locations
+from database import get_all_locations, get_location_summary, get_monthly_supplies_by_location
 
-app = Flask(__name__)
+# Указываем, что шаблоны находятся в корне проекта, а не в папке templates.
+app = Flask(__name__, template_folder=".")
 
 # Настройка логирования
 logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -121,6 +122,30 @@ def dashboard():
             CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
         ).scalar() or 0
 
+        # Расчёт общих метрик за всё время
+        all_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).scalar() or 0
+        all_reportcount = db.query(func.count(CleaningReport.id)).scalar() or 0
+
+        # Текущий год для отображения в шаблоне
+        currentyear = datetime.now().year
+
+        # Сводная статистика по локациям (можно использовать в будущем для таблицы)
+        locationstats = []
+        for loc in locations:
+            try:
+                summary = get_location_summary(loc.name)
+            except Exception:
+                summary = {}
+            locationstats.append(summary)
+
+        # Помесячные данные по каждой локации (для графиков). Ключ — название локации.
+        monthlybylocation = {}
+        for loc in locations:
+            try:
+                monthlybylocation[loc.name] = get_monthly_supplies_by_location(loc.name)
+            except Exception:
+                monthlybylocation[loc.name] = {}
+
         # Логирование
         logging.info(f"Получение отчетов за период: {start_date} - {end_date}")
         logging.info(f"Получено {len(recentreports)} отчетов за период {start_date} - {end_date}")
@@ -136,6 +161,12 @@ def dashboard():
             currentdate=datetime.now().strftime("%d.%m.%Y"),
             start_date=start_date.strftime("%d.%m.%Y"),
             end_date=end_date.strftime("%d.%m.%Y"),
+            # дополнительные переменные для шаблона
+            currentyear=currentyear,
+            all_totalcost=round(all_totalcost, 2),
+            all_reportcount=all_reportcount,
+            locationstats=locationstats,
+            monthlybylocation=monthlybylocation,
         )
 
     except Exception as e:

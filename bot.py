@@ -35,7 +35,13 @@ logging.basicConfig(
 load_dotenv()
 
 API_TOKEN = os.getenv("API_TOKEN")
-ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "0"))
+# Поддерживаем как переменную ADMIN_CHAT_ID, так и ADMIN_CHAT_IDS (если указано несколько ID)
+admin_chat_id_env = os.getenv("ADMIN_CHAT_ID") or os.getenv("ADMIN_CHAT_IDS")
+try:
+    ADMIN_CHAT_ID = int(admin_chat_id_env or 0)
+except ValueError:
+    # Если переменная содержит несколько ID, возьмём первый, разделяя запятой
+    ADMIN_CHAT_ID = int((admin_chat_id_env or "0").split(',')[0])
 
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
@@ -46,6 +52,7 @@ if not ADMIN_CHAT_ID:
 logging.basicConfig(level=logging.INFO)
 
 bot = Bot(token=API_TOKEN)
+# Инициализируем диспетчер один раз для всего бота
 dp = Dispatcher()
 
 # Обработчик команды /start
@@ -53,8 +60,14 @@ dp = Dispatcher()
 async def cmd_start(message: Message):
     await message.reply("Привет! Я бот!")
 
-if __name__ == "__main__":
-    executor.start_polling(dp, skip_updates=True)    
+# Асинхронный старт бота. Вызывается из main.py
+async def main() -> None:
+    """
+    Запуск бота: запускает polling на одном диспетчере и одном боте.
+    Эта функция экспортируется в main.py и используется для запуска бота
+    вместе с Flask-приложением.
+    """
+    await dp.start_polling(bot, skip_updates=True)
 
 # --- СЕБЕСТОИМОСТЬ ЗА ЕДИНИЦУ ---
 COFFEE_PRICE_PER_G = 1.49
@@ -170,7 +183,8 @@ if os.getenv("ENABLE_FILE_LOG", "0") == "1":
     handler = RotatingFileHandler("bot.log", maxBytes=1_000_000, backupCount=5)
     logging.getLogger().addHandler(handler)
 
-dp = Dispatcher()
+# Ниже идут обработчики ошибок. Они должны использовать тот же Dispatcher.
+# Поэтому мы не переопределяем dp, иначе потеряем обработчики команд.
 
 from aiogram.types.error_event import ErrorEvent
 from aiogram.exceptions import TelegramRetryAfter
@@ -199,7 +213,9 @@ async def debug_all_updates(update):
         print(f"🔵 MESSAGE: {update.message.text}")
 
 
-bot: Bot | None = None
+# Убираем аннотацию, которая затирала ранее созданный бот
+# (эта строка присваивала None, поэтому bot становился None и бот не работал)
+# bot: Bot | None = None  # <-- удалено
 user_location: Dict[int, str] = {}
 
 # --- СОСТОЯНИЯ ---
@@ -937,6 +953,7 @@ async def main():
     )
     await dp.start_polling(bot)
 
-if __name__ == "__main__":
-    from aiogram import executor
-    executor.start_polling(dp)
+# Удаляем блок запуска бота, так как бот теперь запускается через функцию main() в main.py
+# if __name__ == "__main__":
+#     from aiogram import executor
+#     executor.start_polling(dp)

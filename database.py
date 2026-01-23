@@ -60,54 +60,8 @@ def norm_item(s: Optional[str]) -> str:
     return " ".join((s or "").strip().lower().split())
 
 
-def save_cleaning_report(data: Dict) -> Optional[int]:
-    """Сохранить отчет об уборке в БД"""
-    db = SessionLocal()
-    try:
-        location = db.query(Location).filter(Location.name == data.get("location")).first()
-        if not location:
-            print(f"❌ Локация '{data.get('location')}' не найдена!")
-            return None
-
-        try:
-            starttime = datetime.strptime(data["start_time"], "%d.%m.%Y %H:%M:%S")
-            endtime = datetime.strptime(data["end_time"], "%d.%m.%Y %H:%M:%S")
-        except (ValueError, KeyError) as e:
-            print(f"❌ Ошибка парсинга времени: {e}")
-            starttime = datetime.now()
-            endtime = datetime.now()
-
-        report = CleaningReport(
-            user_id=data.get("user_id"),
-            location_id=location.id,
-            start_time=starttime,
-            end_time=endtime,
-            point_photo_before=data.get("point_photo_before"),
-            point_photo_after=data.get("point_photo_after"),
-            machine_inside_before=data.get("machine_inside_before"),
-            machine_inside_after=data.get("machine_inside_after"),
-            supplies=data.get("supplies"),
-            supply_costs=data.get("supply_costs"),
-            total_cost=float(data.get("total_cost") or 0.0),
-            cleanliness_rating=data.get("cleanliness_rating"),
-        )
-
-        db.add(report)
-        db.commit()
-        report_id = report.id
-
-        print(f"✅ Отчет #{report_id} сохранен в БД (Локация: {location.name})")
-        return report_id
-
-    except Exception as e:
-        db.rollback()
-        print(f"❌ Ошибка при сохранении отчета: {str(e)}")
-        import traceback
-
-        traceback.print_exc()
-        return None
-    finally:
-        db.close()
+# Вторая реализация функции save_cleaning_report была дублирующей и затеняла первую.
+# Удалена, чтобы избежать путаницы и оставить только одну корректную версию.
 
 
 def get_reports_by_location(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
