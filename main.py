@@ -6,7 +6,10 @@ from bot import main as bot_main     # async def main() из bot.py
 
 
 def run_flask():
-    app.run(host="0.0.0.0", port=80)
+    import os
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", 80))
+    app.run(host=host, port=port)
 
 
 async def run_bot():

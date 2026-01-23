@@ -56,12 +56,14 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
     finally:
         db.close()
 
+
 def norm_item(s: Optional[str]) -> str:
+    """
+    Нормализует строку: обрезает пробелы, приводит к нижнему регистру и убирает лишние пробелы внутри.
+    Используется для унификации ключей расходников.
+    """
     return " ".join((s or "").strip().lower().split())
 
-
-# Вторая реализация функции save_cleaning_report была дублирующей и затеняла первую.
-# Удалена, чтобы избежать путаницы и оставить только одну корректную версию.
 
 
 def get_reports_by_location(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
