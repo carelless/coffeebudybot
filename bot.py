@@ -997,11 +997,14 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         await bot.send_message(admin_chat_id, "❌ Ошибка сохранения отчета в БД")
         return None
 
-
-async def main():
+async def init_bot(external_bot: Bot):
     global bot
-    bot = Bot(
-        token=API_TOKEN,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    bot = external_bot
+
+# async def main():
+#     global bot
+#     bot = Bot(
+#         token=API_TOKEN,
+#         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+#     )
+#     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

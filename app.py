@@ -1,5 +1,8 @@
-from flask import Flask, render_template, jsonify, request
+import os
+import asyncio
 from datetime import datetime, timedelta
+
+from flask import Flask, render_template, jsonify, request
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 
@@ -10,7 +13,33 @@ from database import (
     get_monthly_supplies_by_location,
 )
 
+# >>> добавлено: импорт из bot.py
+from aiogram import Bot, Dispatcher
+from aiogram.types import Update
+from bot import dp, router, init_bot  # bot.py лежит рядом с app.py
+
+# >>> создаём Flask
 app = Flask(__name__)
+
+# >>> конфиг токена (используем API_TOKEN, как в bot.py;
+# >>> на Render должен быть Environment Variable API_TOKEN)
+API_TOKEN = os.getenv("API_TOKEN")
+if not API_TOKEN:
+    raise RuntimeError("API_TOKEN is not set")
+
+# >>> создаём Bot и Dispatcher один раз
+bot = Bot(token=API_TOKEN)
+# dp уже создан внутри bot.py, router уже включён в dp
+# (dp = Dispatcher(); router = Router(); dp.include_router(router))
+
+# >>> инициализируем глобальный bot внутри bot.py,
+# >>> чтобы save_photo_locally и save_to_database могли работать
+async def _init_bot():
+    await init_bot(bot)
+
+# при импорте модуля запускаем инициализацию в текущем event loop
+loop = asyncio.get_event_loop()
+loop.run_until_complete(_init_bot())
 
 
 def parse_date_str(s):
@@ -85,8 +114,10 @@ def dashboard():
 
         period_totalcost = (
             db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0))
-            .filter(CleaningReport.created_at >= start_dt,
-                    CleaningReport.created_at <= end_dt)
+            .filter(
+                CleaningReport.created_at >= start_dt,
+                CleaningReport.created_at <= end_dt,
+            )
             .scalar()
             or 0
         )
@@ -139,3 +170,24 @@ def dashboard():
         )
     finally:
         db.close()
+
+
+# >>> новый роут для Telegram webhook
+@app.route("/webhook", methods=["POST"])
+def telegram_webhook():
+    data = request.get_json()
+    if not data:
+        return {"ok": False}
+
+    update = Update(**data)
+
+    # отправляем апдейт в aiogram-Dispatcher
+    loop = asyncio.get_event_loop()
+    loop.create_task(dp.feed_update(bot, update))
+
+    return {"ok": True}
+
+
+if __name__ == "__main__":
+    # Локальный запуск (на Render будет gunicorn app:app)
+    app.run(host="0.0.0.0", port=5000, debug=True)
