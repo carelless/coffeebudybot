@@ -7,6 +7,8 @@ from datetime import datetime
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -325,6 +327,7 @@ def get_cleanliness_keyboard(report_id: int) -> InlineKeyboardMarkup:
 
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
+    print(f"CMD_START from {message.from_user.id}")
     await state.clear()
 
     kb = get_locations_keyboard()
@@ -332,6 +335,7 @@ async def cmd_start(message: Message, state: FSMContext):
         "Привет! Выбери локацию, на которой ты сейчас обслуживаешься:",
         reply_markup=kb,
     )
+
 
 
 # --- ВЫБОР ЛОКАЦИИ ---
@@ -945,10 +949,14 @@ async def global_cancel(message: Message, state: FSMContext):
     await message.answer("Сессия отменена. /start", reply_markup=ReplyKeyboardRemove())
 
 
-@router.message()
-async def fallback(message: Message):
-    await message.answer("Если хочешь начать заново — отправь /start.")
+# @router.message()
+# async def fallback(message: Message):
+#     await message.answer("Если хочешь начать заново — отправь /start.")
 
+@router.message()
+async def debug_any(message: Message):
+    print(f"DEBUG ANY: {message.text} from {message.from_user.id}")
+    await message.answer("DEBUG: я получил твое сообщение")
 
 # ===== СОХРАНЕНИЕ В БД (возвращаем report_id) =====
 async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, user_id: int):
@@ -997,10 +1005,7 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         await bot.send_message(admin_chat_id, "❌ Ошибка сохранения отчета в БД")
         return None
 
-@router.message()
-async def debug_any(message: Message):
-    print(f"DEBUG ANY: {message.text} from {message.from_user.id}")
-    await message.answer("DEBUG: я получил твое сообщение")
+
 
 
 async def init_bot(external_bot: Bot):

@@ -15,7 +15,11 @@ from database import (
 
 # >>> добавлено: импорт из bot.py
 from aiogram import Bot, Dispatcher
-from bot import dp, router, init_bot  # bot.py лежит рядом с app.py
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.types import Update
+from bot import dp, router, init_bot
+
 
 # >>> создаём Flask
 app = Flask(__name__)
@@ -29,7 +33,10 @@ if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
 
 # >>> создаём Bot и Dispatcher один раз
-bot = Bot(token=API_TOKEN)
+bot = Bot(
+    token=API_TOKEN,
+    default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+)
 # dp уже создан внутри bot.py, router уже включён в dp
 # (dp = Dispatcher(); router = Router(); dp.include_router(router))
 
