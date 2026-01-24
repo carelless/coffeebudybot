@@ -15,7 +15,6 @@ from database import (
 
 # >>> добавлено: импорт из bot.py
 from aiogram import Bot, Dispatcher
-from aiogram.types import Update
 from bot import dp, router, init_bot  # bot.py лежит рядом с app.py
 
 # >>> создаём Flask
@@ -181,13 +180,12 @@ def telegram_webhook():
     if not data:
         return {"ok": False}
 
-    update = Update(**data)
-
-    # отправляем апдейт в aiogram-Dispatcher
     loop = asyncio.get_event_loop()
-    loop.create_task(dp.feed_update(bot, update))
+    # вместо Update(**data) используем feed_raw_update
+    loop.create_task(dp.feed_raw_update(bot, data))
 
     return {"ok": True}
+
 
 
 if __name__ == "__main__":
