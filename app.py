@@ -117,6 +117,14 @@ def dashboard():
             .all()
         )
 
+        # Группировка отчётов по локациям для вкладок
+        recentreports_by_location = {}
+        for r in recentreports:
+            loc_id = r.location.id if r.location else None
+            if loc_id is None:
+                continue
+            recentreports_by_location.setdefault(loc_id, []).append(r)
+
         # Общие метрики за период
         period_totalcost = db.query(func.coalesce(func.sum(CleaningReport.total_cost), 0)).filter(
             CleaningReport.created_at >= start_dt, CleaningReport.created_at <= end_dt
@@ -155,6 +163,7 @@ def dashboard():
             "dashboard.html",
             locations=locations,
             recentreports=recentreports,
+            recentreports_by_location=recentreports_by_location,
             totalcost=round(period_totalcost, 2),
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
@@ -166,6 +175,7 @@ def dashboard():
             locationstats=locationstats,
             monthlybylocation=monthlybylocation,
         )
+
 
     except Exception as e:
         logging.error(f"Ошибка при получении данных для дашборда: {e}")
