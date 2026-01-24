@@ -225,25 +225,37 @@ class SuppliesFill(StatesGroup):
 
 
 # --- СПРАВОЧНИК РАСХОДНИКОВ ---
-
 SUPPLIES_ITEMS: List[str] = [
-    "Кофе",  # ✅ есть
-    "Сухое молоко",  # ✅ есть
-    "Шоколад",  # ✅ есть
-    "Раф смесь",  # ✅ есть
-    "Крышки",  # ✅ есть
-    "Стаканы",  # ✅ есть
-    "Размешиватели",  # ✅ есть
-    "Сахар",  # ✅ есть
-    "Вода",  # ✅ есть
-    "Салфетки",  # ✅ есть
-    "Влажные салфетки",  # ✅ есть
-    "Трубочки",  # ✅ есть
-    "Держатели двойные",  # ✅ есть
-    "Держатели одинарные",  # ✅ есть
-    "Сиропы",  # ✅ есть
+    "Кофе",
+    "Сухое молоко",
+    "Шоколад",
+    "Раф смесь",
+    "Крышки",
+    "Стаканы",
+    "Размешиватели",
+    "Сахар",
+    "Вода",
+    "Салфетки",
+    "Влажные салфетки",
+    "Держатели двойные",
+    "Сиропы",
 ]
 
+SUPPLIES_UNITS: Dict[str, str] = {
+    "Кофе": "граммы",
+    "Сухое молоко": "граммы",
+    "Шоколад": "граммы",
+    "Раф смесь": "граммы",
+    "Сахар": "граммы",
+    "Вода": "баллоны",
+    "Стаканы": "упаковки",
+    "Крышки": "упаковки",
+    "Размешиватели": "упаковки",
+    "Салфетки": "упаковки",
+    "Влажные салфетки": "упаковки",
+    "Держатели двойные": "упаковки",
+    "Сиропы": "бутылки",
+}
 
 def get_locations_keyboard() -> ReplyKeyboardMarkup:
     buttons = [
@@ -448,8 +460,14 @@ async def after_machine_inside_photo(message: Message, state: FSMContext):
         message.from_user.id, "unknown"
     )
 
-    await state.update_data(machine_inside_photo_after=photo_id, machine_inside_photo_after_path=(await save_photo_locally(bot, photo_id, "after_inside", location)) if bot else None)
+    await state.update_data(
+        machine_inside_photo_after=photo_id,
+        machine_inside_photo_after_path=(
+            await save_photo_locally(bot, photo_id, "after_inside", location)
+        ) if bot else None,
+    )
 
+    data = await state.get_data()
     supplies = data.get("supplies", [])
     location_text = data.get("location") or user_location.get(
         message.from_user.id, "неизвестно"
@@ -461,18 +479,42 @@ async def after_machine_inside_photo(message: Message, state: FSMContext):
         else " (не указаны)"
     )
 
+    # время и длительность
+    start_time = data.get("start_clean_time")
+    if start_time:
+        start_dt = datetime.strptime(start_time, "%d.%m.%Y %H:%M:%S")
+        duration_min = int((datetime.now() - start_dt).total_seconds() // 60)
+        duration_text = f"{duration_min} мин" if duration_min >= 0 else "—"
+    else:
+        duration_text = "—"
+
+    # прикидка затрат
+    raw = {item["item"].lower(): item["qty"] for item in supplies}
+    all_items = [
+        "кофе", "сухое молоко", "шоколад", "раф смесь", "крышки", "стаканы",
+        "размешиватели", "сахар", "вода", "салфетки", "влажные салфетки",
+        "держатели двойные", "сиропы",
+    ]
+    suppliesdict = {name: float(raw.get(name, 0) or 0) for name in all_items}
+    costs = calc_supply_costs(suppliesdict)
+    total_cost = float(costs.get("всего", 0) or 0)
+
     keyboard = get_fill_finish_keyboard()
 
     await message.answer(
         "✅ Принял фото ВНУТРИ кофемашины ПОСЛЕ.\n"
         "✅ Фото-отчёт ПОСЛЕ завершён!\n\n"
         f"📍 Локация: {location_text}\n"
+        f"🕐 Время начала: {start_time or '—'}\n"
+        f"⏳ Длительность: {duration_text}\n"
+        f"💰 Затраты: {total_cost:.2f} ₽\n\n"
         f"📦 Расходники:\n{supplies_text}\n\n"
         "⬇️ Проверь данные и нажми кнопку, чтобы отправить отчёт.",
         reply_markup=keyboard,
     )
 
     await state.set_state(FinalReport.confirmation)
+
 
 
 @router.message(AfterPhotos.machine_inside)
@@ -601,16 +643,16 @@ async def supplies_start_wrong(message: Message):
 @router.message(SuppliesFill.choosing_item, F.text.in_(SUPPLIES_ITEMS))
 async def supplies_choose_item(message: Message, state: FSMContext):
     item_name = message.text
-
-    # Запоминаем, какой расходник выбран, чтобы потом спросить количество
     await state.update_data(current_item=item_name)
 
+    unit = SUPPLIES_UNITS.get(item_name, "шт.")
     await message.answer(
-        f"Укажи количество для «{item_name}» (число).",
+        f"Укажи количество для «{item_name}» в {unit} (число).",
         reply_markup=ReplyKeyboardRemove(),
     )
 
     await state.set_state(SuppliesFill.entering_quantity)
+
 
 
 @router.message(SuppliesFill.choosing_item)
@@ -623,28 +665,36 @@ async def supplies_choose_item_wrong(message: Message):
 
 @router.message(SuppliesFill.entering_quantity)
 async def supplies_enter_quantity(message: Message, state: FSMContext):
+    text = message.text.replace(",", ".").strip()
     try:
-        qty = float(message.text)
-        data = await state.get_data()
-        item_name = data.get("current_item")
-
-        await state.update_data(
-            pending_item=item_name,
-            pending_qty=qty,
-        )
-
-        # Показываем введённое значение и кнопки подтверждения/отмены
-        await message.answer(
-            f"📝 Вы ввели:\n"
-            f"**{item_name}**: {qty}\n\n"
-            f"Подтвердить или изменить?",
-            reply_markup=get_confirm_cancel_keyboard(),
-        )
-        await state.set_state(SuppliesFill.confirm_quantity)
+        qty = float(text)
     except ValueError:
         await message.answer(
             "❌ Неверный формат. Введи число (например: 1000 или 500.5)"
         )
+        return
+
+    if qty < 0:
+        await message.answer("❌ Количество не может быть отрицательным. Введи число ≥ 0.")
+        return
+
+    data = await state.get_data()
+    item_name = data.get("current_item")
+
+    await state.update_data(
+        pending_item=item_name,
+        pending_qty=qty,
+    )
+
+    await message.answer(
+        f"📝 Вы ввели:\n"
+        f"{item_name}: {qty}\n\n"
+        f"Подтвердить или изменить?",
+        reply_markup=get_confirm_cancel_keyboard(),
+    )
+    await state.set_state(SuppliesFill.confirm_quantity)
+
+
 
 
 def get_confirm_cancel_keyboard() -> ReplyKeyboardMarkup:
@@ -691,7 +741,6 @@ async def cancel_quantity(message: Message, state: FSMContext):
 
 # --- РАСХОДНИКИ: РЕШЕНИЕ — ЕЩЁ ИЛИ ЗАВЕРШИТЬ ---
 
-
 @router.message(SuppliesFill.after_item, F.text == "Заполнить ещё")
 async def supplies_fill_more(message: Message, state: FSMContext):
     await message.answer(
@@ -701,73 +750,52 @@ async def supplies_fill_more(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.choosing_item)
 
 
+@router.message(SuppliesFill.after_item, F.text == "⬅ Назад")
+async def supplies_back(message: Message, state: FSMContext):
+    await message.answer(
+        "Возврат к списку расходников. Выбери позицию для корректировки или добавь новую:",
+        reply_markup=get_supplies_keyboard(),
+    )
+    await state.set_state(SuppliesFill.choosing_item)
+
+
+
 @router.message(SuppliesFill.after_item, F.text == "Завершить заполнение")
 async def supplies_finish(message: Message, state: FSMContext):
     data = await state.get_data()
     supplies: List[Dict[str, Any]] = data.get("supplies", [])
     location_text = user_location.get(message.from_user.id, "неизвестная локация")
 
-    if supplies:
-        lines = [f"Локация: {location_text}", "Введённые расходники:"]
-        for s in supplies:
-            lines.append(f"- {s['item']}: {s['qty']}")
-        text = "\n".join(lines)
-    else:
-        text = "Расходники не были введены."
+    if not supplies:
+        await message.answer(
+            "Расходники не были введены.\n"
+            "Добавь хотя бы одну позицию или нажми «❌ Отмена» для выхода.",
+            reply_markup=get_supplies_keyboard(),
+        )
+        await state.set_state(SuppliesFill.choosing_item)
+        return
+
+    lines = [f"Локация: {location_text}", "Введённые расходники:"]
+    for s in supplies:
+        lines.append(f"- {s['item']}: {s['qty']}")
+    text = "\n".join(lines)
 
     await message.answer(
         text
         + "\n\n✅ Заполнение завершено!\nТеперь сделаем фото-отчёт ПОСЛЕ обслуживания.",
         reply_markup=ReplyKeyboardRemove(),
     )
-    # ← КЛЮЧЕВОЕ: сохраняем данные для финала
     await state.update_data(location=location_text, supplies=supplies)
 
     await message.answer("📸 Шаг 1/2 ПОСЛЕ. Загрузите фото точки ПОСЛЕ обслуживания.")
-    await state.set_state(AfterPhotos.point)  # ← Переход к новым фото
+    await state.set_state(AfterPhotos.point)
+
 
 
 @router.message(AfterPhotos.point)
 async def after_point_photo_wrong(message: Message):
     await message.answer("Отправьте общий вид локации ПОСЛЕ.")
 
-
-# Фото кофемашины внутри ПОСЛЕ
-@router.message(AfterPhotos.machine_inside, F.photo)
-async def after_machine_inside_photo(message: Message, state: FSMContext):
-    photo_id = message.photo[-1].file_id
-    data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
-
-    await state.update_data(machine_inside_photo_after=photo_id, machine_inside_photo_after_path=(await save_photo_locally(bot, photo_id, "after_inside", location)) if bot else None)
-
-    # здесь уже формируем превью расходников и кнопку подтверждения отчёта
-    data = await state.get_data()
-    supplies = data.get("supplies", [])
-    location_text = data.get("location") or user_location.get(
-        message.from_user.id, "неизвестно"
-    )
-
-    supplies_text = (
-        "\n".join([f" • {s['item']}: {s['qty']}" for s in supplies])
-        if supplies
-        else " (не указаны)"
-    )
-
-    keyboard = get_fill_finish_keyboard()
-
-    await message.answer(
-        "✅ Принял фото ВНУТРИ кофемашины ПОСЛЕ.\n"
-        "✅ Фото-отчёт ПОСЛЕ завершён!\n\n"
-        f"📍 Локация: {location_text}\n"
-        f"📦 Расходники:\n{supplies_text}\n\n"
-        "⬇️ Проверь данные и нажми кнопку, чтобы отправить отчёт.",
-        reply_markup=keyboard,
-    )
-
-    await state.set_state(FinalReport.confirmation)
 
 
 def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
@@ -786,6 +814,20 @@ def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
 @router.callback_query(F.data == "confirmreport")
 async def save_report(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
+    required_photos = [
+        "point_photo",
+        "point_photo_after",
+        "machine_inside_photo",
+        "machine_inside_photo_after",
+    ]
+    missing = [k for k in required_photos if not data.get(k)]
+    if missing:
+        await callback.answer(
+            "❌ Не все фото сохранены. Попробуй пройти сценарий заново (/start).",
+            show_alert=True,
+        )
+        logging.error(f"Missing photos in report: {missing}")
+        return
     try:
         end_clean_time = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
         data["end_clean_time"] = end_clean_time
@@ -815,6 +857,43 @@ async def save_report(callback: CallbackQuery, state: FSMContext):
     except Exception as e:
         logging.exception("Ошибка в save_report", exc_info=e)
         await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+
+@router.message(Command("last_report"))
+async def cmd_last_report(message: Message):
+    from database import SessionLocal, CleaningReport
+
+    user_id = message.from_user.id
+    db = SessionLocal()
+    try:
+        # последний отчёт этого пользователя по id
+        report = (
+            db.query(CleaningReport)
+            .filter(CleaningReport.user_id == user_id)
+            .order_by(CleaningReport.id.desc())
+            .first()
+        )
+        if not report:
+            await message.answer("У тебя пока нет сохранённых отчётов.")
+            return
+
+        supplies = report.supplies or []
+        supplies_lines = [f" • {item['item']}: {item['qty']}" for item in supplies]
+        supplies_text = "\n".join(supplies_lines) if supplies_lines else " (не указаны)"
+
+        text = (
+            f"📋 Твой последний отчёт #{report.id}:\n\n"
+            f"📍 Локация: {report.location}\n"
+            f"⏱ Время: {report.start_time} - {report.end_time}\n"
+            f"💰 Затраты: {report.total_cost:.2f} ₽\n"
+            f"⭐ Оценка чистоты: {report.cleanliness_rating or 'ещё нет'}\n\n"
+            f"📦 Расходники:\n{supplies_text}"
+        )
+        await message.answer(text)
+    except Exception as e:
+        logging.exception("Ошибка в /last_report", exc_info=e)
+        await message.answer("❌ Не удалось получить последний отчёт. Попробуй позже.")
+    finally:
+        db.close()
 
 
 @router.callback_query(F.data.startswith("rate:"))
