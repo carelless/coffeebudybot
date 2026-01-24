@@ -1,14 +1,25 @@
-print("MAIN.PY STARTED")
-
-from app import app
+import asyncio
+import threading
 import os
 
-if __name__ == "__main__":
-    host = os.getenv("HOST", "0.0.0.0")
-    port = int(os.getenv("PORT", 80))
-    print(f"START FLASK ONLY host={host} port={port}")
+from app import app
+from bot import main as bot_main  # async def main()
+
+def run_flask():
+    host = "0.0.0.0"
+    port = int(os.getenv("PORT", 10000))
     app.run(host=host, port=port)
 
+async def run_bot():
+    await bot_main()
+
+def main():
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+    asyncio.run(run_bot())
+
+if __name__ == "__main__":
+    main()
 
 # import asyncio
 # import threading
@@ -21,9 +32,8 @@ if __name__ == "__main__":
 
 
 # def run_flask():
-#     import os
-#     host = os.getenv("HOST", "0.0.0.0")
-#     port = int(os.getenv("PORT", 80))
+#     host = "0.0.0.0"
+#     port = int(os.getenv("PORT", 10000))  # Render подставит свой порт
 #     app.run(host=host, port=port)
 
 
