@@ -1,9 +1,14 @@
 import os
 from app import app
+from models import init_db  # добавили импорт
 
 def main():
     host = "0.0.0.0"
     port = int(os.getenv("PORT", 10000))
+
+    print("INIT DB...")
+    init_db()  # создаст таблицы cleaning_reports, locations и т.д.
+
     print(f"START FLASK ONLY host={host} port={port}")
     app.run(host=host, port=port)
 
