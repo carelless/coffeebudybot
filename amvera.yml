@@ -11,10 +11,11 @@ build:
   useCache: true
 
 run:
-  # Пустой scriptName, используем command
   scriptName: ""
-  command: gunicorn -w 2 -b 0.0.0.0:${PORT:-80} app:app
+  # запускаем main.py, который поднимает и Flask, и бот
+  command: python main.py
   persistenceMount: /data
-  containerPort: 80
+  containerPort: ${PORT:-80}
+
 
 serviceType: compute

@@ -152,7 +152,7 @@
 </script>
 
 <script>
-  // Читаем JSON-данные из DOM (без прямых {{ ... }} в JS)
+  // Читаем JSON-данные из DOM, без прямых шаблонных выражений
   const monthlyByLocation = (() => {
   const el = document.getElementById('monthly-data');
   if (!el) return {};
