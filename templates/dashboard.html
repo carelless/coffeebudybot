@@ -267,7 +267,7 @@ table.data-table td {
       <div class="metric-card">
         <div class="metric-label">Локаций</div>
         <div class="metric-value">{{ locations|length }}</div>
-        <div class="metric-hинt">Активные точки</div>
+        <div class="metric-hint">Активные точки</div>
         <div class="metric-badge">📍</div>
       </div>
       <div class="metric-card">
@@ -356,45 +356,6 @@ table.data-table td {
       </div>
       {% endif %}
       {% endfor %}
-    </div>
-
-    <div class="location-section">
-      <h3>🕒 Последние отчёты</h3>
-      <div class="table-wrapper">
-        {% set loc_reports = recentreports_by_location.get(location.id, []) %}
-        {% if loc_reports %}
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ID отчёта</th>
-              <th>Дата</th>
-              <th>Время</th>
-              <th>Пользователь (user_id)</th>
-              <th>Затраты, ₽</th>
-            </tr>
-          </thead>
-          <tbody>
-          {% for report in loc_reports %}
-            <tr>
-              <td>{{ report.id }}</td>
-              <td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
-              <td>
-                {% if report.start_time and report.end_time %}
-                  {{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
-                {% else %}
-                  -
-                {% endif %}
-              </td>
-              <td>{{ report.user_id or "-" }}</td>
-              <td>{{ "%.2f"|format(report.total_cost or 0) }}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <p class="no-data">За последние 30 дней отчётов нет.</p>
-        {% endif %}
-      </div>
     </div>
 
     <div class="location-section">
