@@ -23,16 +23,14 @@ async def run_bot():
 
 
 def main():
-    # Flask в отдельном потоке
     flask_thread = threading.Thread(target=run_flask, daemon=True)
     flask_thread.start()
-
-    # в главном потоке – aiogram
     asyncio.run(run_bot())
 
 
 if __name__ == "__main__":
     main()
+
 
 
 
