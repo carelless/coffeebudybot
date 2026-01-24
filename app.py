@@ -21,6 +21,8 @@ from bot import dp, router, init_bot  # bot.py лежит рядом с app.py
 # >>> создаём Flask
 app = Flask(__name__)
 
+init_db()
+
 # >>> конфиг токена (используем API_TOKEN, как в bot.py;
 # >>> на Render должен быть Environment Variable API_TOKEN)
 API_TOKEN = os.getenv("API_TOKEN")
