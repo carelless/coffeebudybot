@@ -1,5 +1,8 @@
 import asyncio
 import threading
+from app import app #временные строки
+import os #временные строки
+
 
 from app import app                  # <-- твой Flask
 from bot import main as bot_main     # async def main() из bot.py
@@ -26,4 +29,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", 80))
+    print(f"START FLASK ONLY host={host} port={port}")
+    app.run(host=host, port=port)
+
+
+
+#if __name__ == "__main__":
+    #main()
