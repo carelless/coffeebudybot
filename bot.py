@@ -997,6 +997,12 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         await bot.send_message(admin_chat_id, "❌ Ошибка сохранения отчета в БД")
         return None
 
+@router.message()
+async def debug_any(message: Message):
+    print(f"DEBUG ANY: {message.text} from {message.from_user.id}")
+    await message.answer("DEBUG: я получил твое сообщение")
+
+
 async def init_bot(external_bot: Bot):
     global bot
     bot = external_bot
