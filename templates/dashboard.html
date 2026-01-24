@@ -1,265 +1,480 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Dashboard — Панель отчетов</title>
+<meta charset="UTF-8" />
+<title>Дашборд</title>
+<style>
+body {
+margin: 0;
+font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+background-color: #2b1a14;
+background-image: url("{{ url_for('static', filename='img/coffee-bg.png') }}");
+background-repeat: repeat;
+background-size: 260px 260px;
+background-attachment: fixed;
+color: #2b2118;
+}
+.header-subtitle,
+.metric-hint,
+.stat-label,
+.no-data {
+color: #7a6351;
+}
+.container {
+max-width: 1200px;
+margin: 0 auto;
+padding: 20px 20px 40px 20px;
+}
+.header-card {
+background: #fdf6ee; /* тёплый светлый фон */
+border-radius: 16px;
+padding: 20px 24px;
+box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+}
+.header-title {
+font-size: 26px;
+font-weight: 700;
+display: flex;
+align-items: center;
+gap: 10px;
+}
+.header-subtitle {
+margin-top: 4px;
+font-size: 14px;
+}
+.date-badge {
+padding: 6px 14px;
+background: #f3f4ff;
+border-radius: 999px;
+font-size: 13px;
+color: #4e54c8;
+border: 1px solid #dadcff;
+}
+.tabs {
+background: #fdf6ee;
+border-radius: 16px;
+box-shadow: 0 10px 25px rgba(0,0,0,0.16);
+}
+.tab-link {
+border: none;
+background: transparent;
+padding: 10px 18px;
+border-radius: 12px;
+cursor: pointer;
+font-size: 14px;
+color: #5b4a3a;
+}
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+.tab-link:hover {
+background: #f5f5ff;
+}
 
-  <style>
-    :root{--maxw:1100px;--gap:18px;font-family:Arial,Helvetica,sans-serif}
-    body{padding:20px;margin:0;background:#f7f8fb;color:#222}
-    .container{max-width:var(--maxw);margin:0 auto}
-    header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:var(--gap)}
-    h1{margin:.2rem 0}
-    .controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
-    .card{background:#fff;padding:14px;border-radius:8px;box-shadow:0 1px 3px rgba(16,24,40,.06);margin-bottom:var(--gap)}
-    .metrics{display:flex;gap:12px;flex-wrap:wrap}
-    .metric{padding:10px 14px;border-radius:6px;background:#fff;border:1px solid #eee;min-width:160px}
-    .metric .value{font-size:1.25rem;font-weight:700}
-    form.inline{display:flex;gap:.5rem;align-items:center}
-    label{font-size:.9rem;color:#444}
-    table{width:100%;border-collapse:collapse;margin-top:12px}
-    th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:.95rem}
-    th{background:#fafafa}
-    .charts{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
-    @media(min-width:900px){.charts{grid-template-columns:1fr 1fr}}
-    .small{font-size:.85rem;color:#666}
-    .btn{display:inline-block;padding:8px 12px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}
-    .btn.ghost{background:#fff;color:#2563eb;border:1px solid #cfe0ff}
-    .top-actions{display:flex;gap:.5rem;align-items:center}
-  </style>
+.tab-link.active {
+background: #ffeeda;
+border: 1px solid #f0c7a3;
+color: #3b2a1b;
+font-weight: 600;
+box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+}
+.tab-content {
+background: #fdf6ee;
+border-radius: 18px;
+padding: 20px 24px 24px 24px;
+box-shadow: 0 18px 45px rgba(0,0,0,0.30);
+}
+.tab-content.active {
+display: block;
+}
+.metrics-grid {
+display: grid;
+grid-template-columns: repeat(4, minmax(0,1fr));
+gap: 16px;
+margin-bottom: 20px;
+}
+.metric-card {
+background: linear-gradient(135deg, #6b4028, #d9a15a);
+border-radius: 16px;
+padding: 16px 16px 14px 16px;
+color: #fff;
+box-shadow: 0 14px 30px rgba(0,0,0,0.22);
+position: relative;
+overflow: hidden;
+}
+.metric-label {
+font-size: 13px;
+opacity: 0.9;
+margin-bottom: 6px;
+}
+.metric-value {
+font-size: 26px;
+font-weight: 700;
+}
+.metric-hint {
+font-size: 11px;
+opacity: 0.8;
+margin-top: 8px;
+}
+.metric-badge {
+position: absolute;
+right: 10px;
+bottom: 8px; /* вместо top используем bottom */
+padding: 1px 6px;
+font-size: 9px;
+border-radius: 999px;
+background: rgba(255,255,255,0.18);
+border: 1px solid rgba(255,255,255,0.25);
+}
+.table-wrapper {
+background: #fffaf3;
+border-radius: 14px;
+overflow: hidden;
+border: 1px solid #f0d4ae;
+}
+table.data-table {
+width: 100%;
+border-collapse: collapse;
+font-size: 13px;
+}
+table.data-table thead {
+background: #6b5bff; /* совпасть с метриками */
+color: #fff;
+}
+table.data-table thead th {
+padding: 10px 10px;
+font-weight: 500;
+border-bottom: 1px solid #4348b0;
+text-align: left;
+white-space: nowrap;
+}
+table.data-table tbody tr:nth-child(even) {
+background: #f9f0e4;
+}
+table.data-table tbody tr:hover {
+background: #f3e3cf;
+}
+table.data-table td {
+padding: 8px 10px;
+border-bottom: 1px solid #ececff;
+}
+.no-data {
+font-size: 13px;
+color: #666;
+margin-top: 10px;
+}
+.location-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+margin-bottom: 12px;
+}
+.location-title {
+font-size: 18px;
+font-weight: 600;
+}
+.stats-grid {
+display: grid;
+grid-template-columns: repeat(4, minmax(0,1fr));
+gap: 12px;
+margin-bottom: 22px;
+}
+.stat-card {
+background: #f7f8ff;
+border-radius: 12px;
+padding: 12px 12px 10px 12px;
+border: 1px solid #e0e2ff;
+}
+.stat-label {
+font-size: 12px;
+color: #666;
+margin-bottom: 6px;
+}
+.stat-value {
+font-size: 20px;
+font-weight: 600;
+color: #222;
+}
+.location-section h3 {
+margin: 0 0 10px 0;
+font-size: 16px;
+}
+.location-section {
+margin-top: 10px;
+}
+.tag {
+display: inline-block;
+padding: 2px 10px;
+border-radius: 999px;
+font-size: 11px;
+background: #eef0ff;
+color: #4e54c8;
+}
+@media (max-width: 960px) {
+.metrics-grid {
+grid-template-columns: repeat(2, minmax(0,1fr));
+}
+.stats-grid {
+grid-template-columns: repeat(2, minmax(0,1fr));
+}
+}
+@media (max-width: 720px) {
+.metrics-grid, .stats-grid {
+grid-template-columns: 1fr;
+}
+.tabs {
+flex-wrap: wrap;
+}
+}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Панель отчётов</h1>
-<div class="small">Дата генерации: {{ currentdate }} · Год: {{ currentyear }}</div>
+<div class="container">
+<div class="header-card">
+<div>
+<div class="header-title">
+📊 Дашборд
+</div>
+<div class="header-subtitle">
+Сводка по уборкам и расходам
+</div>
+</div>
+<div class="date-badge">
+Дата: {{ currentdate }}
+</div>
+</div>
 
-<!-- Метрики -->
-<section class="card">
-  <div class="metrics">
-    <div class="metric">
-      <div class="small">Сумма за выбранный период</div>
-      <div class="value">{{ totalcost if totalcost else 'Данные не доступны' }}</div>	
-      <div class="small">Отчётов: {{ reportcount }}</div>
-    </div>
-    
-    <div class="metric">
-      <div class="small">Всего (all-time)</div>
-      <div class="value">{{ all_totalcost }}</div>
-      <div class="small">Отчётов всего: {{ all_reportcount }}</div>
-    </div>
+<div class="tabs">
+<button class="tab-link active" onclick="openTab(event, 'tab-overview')">📍 Обзор</button>
+{% for location in locations %}
+<button class="tab-link" onclick="openTab(event, 'tab-loc-{{ loop.index }}')">
+{{ location.name }}
+</button>
+{% endfor %}
+</div>
 
-    <div class="metric">
-      <div class="small">Точек в системе</div>
-      <div class="value">{{ locations|length if locations else 0 }}</div>
-      <div class="value">{{ recentreports|length if recentreports else 0 }}</div>
-      <div class="small">Последние записи: {{ recentreports|length }}</div>
-    </div>
-  </div>
-</section>
+<!-- Обзор -->
+<div id="tab-overview" class="tab-content active">
+<div class="metrics-grid">
+<div class="metric-card">
+<div class="metric-label">Отчётов за 30 дней</div>
+<div class="metric-value">{{ reportcount }}</div>
+<div class="metric-hint">С учётом всех локаций</div>
+<div class="metric-badge">🔄 Обновляется автоматически</div>
+</div>
+<div class="metric-card">
+<div class="metric-label">Затраты за 30 дней</div>
+<div class="metric-value">{{ "%.2f"|format(totalcost) }}</div>
+<div class="metric-hint">Сумма по всем расходам</div>
+<div class="metric-badge">₽</div>
+</div>
+<div class="metric-card">
+<div class="metric-label">Локаций</div>
+<div class="metric-value">{{ locations|length }}</div>
+<div class="metric-hint">Активные точки</div>
+<div class="metric-badge">📍</div>
+</div>
+<div class="metric-card">
+<div class="metric-label">Год</div>
+<div class="metric-value">{{ currentyear }}</div>
+<div class="metric-hint">Для помесячной аналитики</div>
+<div class="metric-badge">📆</div>
+</div>
+</div>
 
-    <section class="card">
-      <h3>Графики</h3>
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-        <label for="locationSelect" class="small">Выбрать точку:</label>
-        <select id="locationSelect">
-          <option value="__all__">Все точки</option>
-          {% for loc in locations %}
-            <option value="{{ loc.name }}">{{ loc.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
+<div class="location-section">
+<h3>🕒 Последние отчёты</h3>
+<div class="table-wrapper">
+{% if recentreports %}
+<table class="data-table">
+<thead>
+<tr>
+<th>ID отчёта</th>
+<th>Локация</th>
+<th>Дата</th>
+<th>Время</th>
+<th>Пользователь (user_id)</th>
+<th>Затраты, ₽</th>
+</tr>
+</thead>
+<tbody>
+{% for report in recentreports %}
+<tr>
+<td>{{ report.id }}</td>
+<td>
+{% if report.location %}
+<span class="tag">{{ report.location.name }}</span>
+{% else %}
+-
+{% endif %}
+</td>
+<td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+<td>
+{% if report.start_time and report.end_time %}
+{{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+{% else %}
+-
+{% endif %}
+</td>
+<td>{{ report.user_id or "-" }}</td>
+<td>{{ "%.2f"|format(report.total_cost or 0) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="no-data">За последние 30 дней отчётов нет.</p>
+{% endif %}
+</div>
+</div>
+</div>
 
-      <div class="charts">
-        <div>
-          <h4 class="small">Потребление (kg) по месяцам</h4>
-          <canvas id="monthlyChart" height="240"></canvas>
-        </div>
-        <div>
-          <h4 class="small">Сравнение по точкам — продажи / расходы</h4>
-          <canvas id="byShopChart" height="240"></canvas>
-        </div>
-      </div>
-    </section>
+<!-- Вкладки по локациям -->
+{% for location in locations %}
+<div id="tab-loc-{{ loop.index }}" class="tab-content">
+<div class="location-header">
+<h2 class="location-title">📍 {{ location.name }}</h2>
+</div>
 
-    <section class="card">
-      <h3>Краткая статистика по точкам</h3>
-      <table>
-        <thead>
-          <tr><th>Точка</th><th>Показатель</th></tr>
-        </thead>
-        <tbody>
-          {% for s in locationstats %}
-            <tr>
-              <td>{{ s.location or s.name or '—' }}</td>
-              <td>
-                {% if s.total_sales is defined %}
-                  Продажи: {{ s.total_sales }} · Кофе(kg): {{ s.total_coffee or 0 }}
-                {% else %}
-                  {{ s }}
-                {% endif %}
-              </td>
-            </tr>
-          {% else %}
-            <tr><td colspan="2" class="small">Статистики нет</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
+<div class="stats-grid" style="margin-bottom:30px;">
+{% for stat in locationstats %}
+{% if stat.location == location.name %}
+<div class="stat-card">
+<div class="stat-label">Всего отчётов</div>
+<div class="stat-value">{{ stat.total_reports }}</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Всего затрат</div>
+<div class="stat-value">{{ "%.2f"|format(stat.total_cost) }}</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Средние затраты</div>
+<div class="stat-value">{{ "%.2f"|format(stat.avg_cost) }}</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Мин / Макс</div>
+<div class="stat-value" style="font-size:20px;">
+{{ "%.2f"|format(stat.min_cost) }} / {{ "%.2f"|format(stat.max_cost) }}
+</div>
+</div>
+{% endif %}
+{% endfor %}
+</div>
 
-    <section class="card">
-      <h3>Последние записи (в выбранном периоде)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Дата</th>
-            <th>Точка</th>
-            <th>Стоимость</th>
-            <th>Позиций</th>
-            <th>Примечание</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for r in recentreports %}
-          <tr>
-            <td>{{ r.id }}</td>
-            <td>{{ r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else 'Дата не указана' }}</td>
-            <td>{{ r.location.name if r.location else 'Точка не указана' }}</td>
-            <td>{{ r.total_cost or 0 }}</td>
-            <td>{{ r.supplies|length if r.supplies is defined else (r.supplies_count if r.supplies_count is defined else 0) }}</td>
-            <td>{{ getattr(r, 'notes', '') or '' }}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="6" class="small">Нет записей за выбранный период</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
+<div class="location-section">
+<h3>🕒 Последние отчёты</h3>
+<div class="table-wrapper">
+{% set loc_reports = recentreports_by_location.get(location.id, []) %}
+{% if loc_reports %}
+<table class="data-table">
+<thead>
+<tr>
+<th>ID отчёта</th>
+<th>Локация</th>
+<th>Дата</th>
+<th>Время</th>
+<th>Пользователь (user_id)</th>
+<th>Затраты, ₽</th>
+</tr>
+</thead>
+<tbody>
+{% for report in loc_reports %}
+<tr>
+<td>{{ report.id }}</td>
+<td>
+{% if report.location %}
+<span class="tag">{{ report.location.name }}</span>
+{% else %}
+-
+{% endif %}
+</td>
+<td>{{ report.created_at.strftime("%d.%m.%Y") if report.created_at else "-" }}</td>
+<td>
+{% if report.start_time and report.end_time %}
+{{ report.start_time.strftime("%H:%M") }} - {{ report.end_time.strftime("%H:%M") }}
+{% else %}
+-
+{% endif %}
+</td>
+<td>{{ report.user_id or "-" }}</td>
+<td>{{ "%.2f"|format(report.total_cost or 0) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="no-data">За последние 30 дней отчётов нет.</p>
+{% endif %}
+</div>
+</div>
 
-    <footer class="small" style="margin-top:12px">Подсказка: используйте формат дат dd.mm.YYYY в фильтре. Кнопка "Экспорт CSV" скачает текущий период.</footer>
-  </div>
+<div class="location-section">
+<h3>📦 Расходы по ингредиентам за {{ currentyear }} год</h3>
+{% set monthly = monthlybylocation.get(location.name) %}
+{% if monthly %}
+{% set monthly_quantities = monthly["monthly_quantities"] %}
+{% set monthly_costs = monthly["monthly_costs"] %}
+{% set unique_items = [] %}
+{% for m, items in monthly_quantities.items() %}
+{% for name, v in items.items() %}
+{% if name not in unique_items %}
+{% set _ = unique_items.append(name) %}
+{% endif %}
+{% endfor %}
+{% endfor %}
 
-  <!-- Вынес данные в JSON-переменную в отдельный script[type=application/json] элемент.
-       Это убирает Jinja-выражение из чистого JS-кода и предотвращает ошибки редактора. -->
-  <script id="monthly-data" type="application/json">
-  {{ monthlybylocation if monthlybylocation else '{}' | tojson | safe }}
-</script>
+<div class="table-wrapper">
+<table class="data-table">
+<thead>
+<tr>
+<th>Ингредиент</th>
+{% set month_names = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] %}
+{% for month in range(1, 13) %}
+<th>{{ month_names[month-1] }}</th>
+{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for item_name in unique_items %}
+<tr>
+<td>{{ item_name }}</td>
+{% for month in range(1, 13) %}
+{% set qty = monthly_quantities.get(month, {}).get(item_name, 0) %}
+{% set cost = monthly_costs.get(month, {}).get(item_name, 0) %}
+<td>
+{% if qty or cost %}
+{{ qty }} / {{ "%.2f"|format(cost) }}
+{% else %}
+-
+{% endif %}
+</td>
+{% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="no-data">Формат: количество / ₽</p>
+</div>
+{% else %}
+<p class="no-data">Нет данных по расходам для этой локации.</p>
+{% endif %}
+
+</div>
+</div>
+{% endfor %}
+</div>
 
 <script>
-  // Читаем JSON-данные из DOM, без прямых шаблонных выражений
-  const monthlyByLocation = (() => {
-  const el = document.getElementById('monthly-data');
-  if (!el) return {};
-  try {
-    const data = JSON.parse(el.textContent || el.innerText || '{}');
-    if (Object.keys(data).length === 0) {
-      console.warn("Данные для monthlyByLocation пусты.");
-    }
-    return data;
-  } catch (e) {
-    console.error("Не удалось распарсить monthlybylocation JSON:", e);
-    return {};
-  }
-})();
-
-
-  // Принудительно нормализуем структуру: ожидаем массив {month: "YYYY-MM", coffee_kg: number}
-  function normalizeMonthly(arr) {
-    if (!Array.isArray(arr)) return [];
-    return arr.map(x => {
-      // поддержка разных ключей
-      const month = x.month || x.name || x.period || (Array.isArray(x) ? x[0] : "") || "";
-      const coffee = (x.coffee_kg !== undefined) ? x.coffee_kg : (x.total_coffee !== undefined ? x.total_coffee : (x.value || 0));
-      const cost = x.total_cost !== undefined ? x.total_cost : (x.cost || 0);
-      return { month: month, coffee_kg: Number(coffee) || 0, cost: Number(cost) || 0 };
-    });
-  }
-
-  function aggregateAll(dataMap) {
-    const agg = {};
-    for (const loc in dataMap) {
-      const arr = normalizeMonthly(dataMap[loc]);
-      arr.forEach(it => {
-        const m = it.month || "";
-        agg[m] = agg[m] || { coffee_kg: 0, cost: 0 };
-        agg[m].coffee_kg += it.coffee_kg || 0;
-        agg[m].cost += it.cost || 0;
-      });
-    }
-    // sort keys
-    const keys = Object.keys(agg).sort();
-    return keys.map(k => ({ month: k, coffee_kg: agg[k].coffee_kg, cost: agg[k].cost }));
-  }
-
-  // Chart instances
-  let monthlyChart = null;
-  let byShopChart = null;
-
-  function renderMonthlyChart(dataset) {
-    const labels = dataset.map(i => i.month);
-    const data = dataset.map(i => i.coffee_kg);
-    const ctx = document.getElementById('monthlyChart').getContext('2d');
-    if (monthlyChart) monthlyChart.destroy();
-    monthlyChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [{ label: 'Кофе (kg)', data, borderColor: 'rgba(34,197,94,0.9)', backgroundColor: 'rgba(34,197,94,0.15)', fill:true }]
-      },
-      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
-    });
-  }
-
-  function renderByShopChart() {
-    const shops = [];
-    const totals = [];
-    for (const loc of Object.keys(monthlyByLocation)) {
-      const arr = normalizeMonthly(monthlyByLocation[loc]);
-      const total = arr.reduce((s, it) => s + (it.coffee_kg || 0), 0);
-      shops.push(loc);
-      totals.push(total);
-    }
-    const ctx = document.getElementById('byShopChart').getContext('2d');
-    if (byShopChart) byShopChart.destroy();
-    byShopChart = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: shops,
-        datasets: [{ label: 'Кофе (kg) за год', data: totals, backgroundColor: 'rgba(59,130,246,0.8)' }]
-      },
-      options: { indexAxis: 'y', responsive:true, maintainAspectRatio:false }
-    });
-  }
-
-  function onLocationChange() {
-    const sel = document.getElementById('locationSelect').value;
-    if (sel === '__all__') {
-      const agg = aggregateAll(monthlyByLocation);
-      renderMonthlyChart(agg);
-    } else {
-      const raw = monthlyByLocation[sel] || [];
-      renderMonthlyChart(normalizeMonthly(raw));
-    }
-  }
-
-  (function init() {
-    // initial render: All
-    if (Object.keys(monthlyByLocation).length === 0) {
-      renderMonthlyChart([]);
-      renderByShopChart();
-      return;
-    }
-    renderByShopChart();
-    // select first location default = All
-    document.getElementById('locationSelect').addEventListener('change', onLocationChange);
-    onLocationChange();
-  })();
+function openTab(evt, tabId) {
+const contents = document.getElementsByClassName("tab-content");
+for (let i = 0; i < contents.length; i++) {
+contents[i].classList.remove("active");
+}
+const links = document.getElementsByClassName("tab-link");
+for (let i = 0; i < links.length; i++) {
+links[i].classList.remove("active");
+}
+document.getElementById(tabId).classList.add("active");
+evt.currentTarget.classList.add("active");
+}
 </script>
 </body>
 </html>
