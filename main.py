@@ -1,19 +1,39 @@
 import os
-from app import app
-from models import init_db  # добавили импорт
+import threading
+import asyncio
 
-def main():
+from app import app
+from models import init_db
+from bot import main as bot_main  # async def main() из bot.py
+
+
+def run_flask():
     host = "0.0.0.0"
     port = int(os.getenv("PORT", 10000))
 
     print("INIT DB...")
-    init_db()  # создаст таблицы cleaning_reports, locations и т.д.
+    init_db()
 
-    print(f"START FLASK ONLY host={host} port={port}")
+    print(f"START FLASK host={host} port={port}")
     app.run(host=host, port=port)
+
+
+async def run_bot():
+    await bot_main()
+
+
+def main():
+    # Flask в отдельном потоке
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+
+    # в главном потоке – aiogram
+    asyncio.run(run_bot())
+
 
 if __name__ == "__main__":
     main()
+
 
 
 # import asyncio

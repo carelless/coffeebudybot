@@ -4,12 +4,10 @@ from typing import Dict, List, Any
 import os
 from pathlib import Path
 from datetime import datetime
-
-from dotenv import load_dotenv
-from aiogram import Bot, Dispatcher, F
+from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -21,6 +19,10 @@ from aiogram.types import (
     InlineKeyboardButton,
     CallbackQuery,
 )
+from dotenv import load_dotenv
+
+
+
 
 
 
@@ -47,25 +49,10 @@ if not API_TOKEN:
 if not ADMIN_CHAT_ID:
     raise RuntimeError("ADMIN_CHAT_ID is not set")
 
-logging.basicConfig(level=logging.INFO)
-
-bot = Bot(token=API_TOKEN)
+bot: Bot | None = None
 dp = Dispatcher()
-
-# Обработчик команды /start
-@dp.message_handler(commands=["start"])
-async def cmd_start(message: Message):
-    await message.reply("Привет! Я готов принять ваш отчёт. Отправьте необходимые данные.")
-
-# Основная функция для запуска бота. Вызывается из main.py или при запуске напрямую.
-async def main() -> None:
-    """Запуск бота через asyncio. Используется из main.py для одновременного запуска с Flask."""
-    await dp.start_polling(bot, skip_updates=True)
-
-if __name__ == "__main__":
-    # Запускаем бота отдельно, если файл выполняется напрямую
-    import asyncio
-    asyncio.run(main())
+router = Router()
+dp.include_router(router)
 
 # --- СЕБЕСТОИМОСТЬ ЗА ЕДИНИЦУ ---
 COFFEE_PRICE_PER_G = 1.49
@@ -184,7 +171,7 @@ if os.getenv("ENABLE_FILE_LOG", "0") == "1":
 from aiogram.types.error_event import ErrorEvent
 from aiogram.exceptions import TelegramRetryAfter
 
-@dp.error()
+@router.error()
 async def global_error_handler(event: ErrorEvent):
     exc = event.exception
     # лимит Telegram (слишком часто шлём сообщения/фото)
@@ -199,13 +186,6 @@ async def global_error_handler(event: ErrorEvent):
         await event.update.message.answer(
             "❌ Произошла непредвиденная ошибка, попробуй ещё раз или /start"
         )
-
-@dp.update()
-async def debug_all_updates(update):
-    if hasattr(update, "callback_query") and update.callback_query:
-        print(f"🔵 CALLBACK ПОЛУЧЕН: {update.callback_query.data}")
-    if hasattr(update, "message") and update.message and update.message.text:
-        print(f"🔵 MESSAGE: {update.message.text}")
 
 
 # Переменная bot используется только для отправки файлов и сохраняется из
@@ -331,7 +311,7 @@ def get_cleanliness_keyboard(report_id: int) -> InlineKeyboardMarkup:
 # --- СТАРТ ---
 
 
-@dp.message(CommandStart())
+@router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
 
@@ -345,7 +325,7 @@ async def cmd_start(message: Message, state: FSMContext):
 # --- ВЫБОР ЛОКАЦИИ ---
 
 
-@dp.message(
+@router.message(
     F.text.in_(
         [
             "Фучика 68",
@@ -377,7 +357,7 @@ async def handle_location_choice(message: Message, state: FSMContext):
 
 
 # --- ФОТО ДО: ОБЩИЙ ВИД ---
-@dp.message(BeforePhotos.point, F.photo)
+@router.message(BeforePhotos.point, F.photo)
 async def before_point_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
@@ -393,7 +373,7 @@ async def before_point_photo(message: Message, state: FSMContext):
     await state.set_state(BeforePhotos.machine_inside)
 
 
-@dp.message(BeforePhotos.point)
+@router.message(BeforePhotos.point)
 async def before_point_photo_wrong(message: Message):
     await message.answer(
         "Пожалуйста, отправьте фото общего вида локации ДО обслуживания."
@@ -401,7 +381,7 @@ async def before_point_photo_wrong(message: Message):
 
 
 # --- ФОТО ДО: ВНУТРИ КОФЕМАШИНЫ ---
-@dp.message(BeforePhotos.machine_inside, F.photo)
+@router.message(BeforePhotos.machine_inside, F.photo)
 async def before_machine_inside_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
@@ -426,7 +406,7 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
     await state.set_state(ServiceProcess.waiting_start)
 
 
-@dp.message(BeforePhotos.machine_inside)
+@router.message(BeforePhotos.machine_inside)
 async def before_machine_inside_photo_wrong(message: Message):
     await message.answer(
         "Пожалуйста, отправьте фото ВНУТРИ кофемашины ДО обслуживания."
@@ -437,7 +417,7 @@ async def before_machine_inside_photo_wrong(message: Message):
 
 
 # --- ФОТО ПОСЛЕ: ОБЩИЙ ВИД ---
-@dp.message(AfterPhotos.point, F.photo)
+@router.message(AfterPhotos.point, F.photo)
 async def after_point_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
@@ -454,13 +434,13 @@ async def after_point_photo(message: Message, state: FSMContext):
     await state.set_state(AfterPhotos.machine_inside)
 
 
-@dp.message(AfterPhotos.point)
+@router.message(AfterPhotos.point)
 async def after_point_photo_wrong(message: Message):
     await message.answer("Отправьте общий вид локации ПОСЛЕ обслуживания.")
 
 
 # --- ФОТО ПОСЛЕ: ВНУТРИ КОФЕМАШИНЫ ---
-@dp.message(AfterPhotos.machine_inside, F.photo)
+@router.message(AfterPhotos.machine_inside, F.photo)
 async def after_machine_inside_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
@@ -495,7 +475,7 @@ async def after_machine_inside_photo(message: Message, state: FSMContext):
     await state.set_state(FinalReport.confirmation)
 
 
-@dp.message(AfterPhotos.machine_inside)
+@router.message(AfterPhotos.machine_inside)
 async def after_machine_inside_photo_wrong(message: Message):
     await message.answer(
         "Пожалуйста, отправьте фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
@@ -505,7 +485,7 @@ async def after_machine_inside_photo_wrong(message: Message):
 # --- ОБСЛУЖИВАНИЕ: КНОПКА "НАЧАТЬ ОБСЛУЖИВАНИЕ" ---
 
 
-@dp.message(ServiceProcess.waiting_start, F.text == "Начать обслуживание")
+@router.message(ServiceProcess.waiting_start, F.text == "Начать обслуживание")
 async def start_service(message: Message, state: FSMContext):
     # фиксируем время начала уборки
     await state.update_data(
@@ -525,7 +505,7 @@ async def start_service(message: Message, state: FSMContext):
     await state.set_state(ServiceProcess.washing)
 
 
-@dp.message(ServiceProcess.waiting_start)
+@router.message(ServiceProcess.waiting_start)
 async def start_service_wrong(message: Message):
     await message.answer("Нажми, пожалуйста, на кнопку «Начать обслуживание».")
 
@@ -533,7 +513,7 @@ async def start_service_wrong(message: Message):
 # --- ОБСЛУЖИВАНИЕ: ПРОМЫВКА ("ЗАПУЩЕНО") ---
 
 
-@dp.message(ServiceProcess.washing, F.text == "Запущено")
+@router.message(ServiceProcess.washing, F.text == "Запущено")
 async def washing_started(message: Message, state: FSMContext):
     cleaning_text = (
         "Начните уборку на локации по чек-листу:\n"
@@ -560,7 +540,7 @@ async def washing_started(message: Message, state: FSMContext):
     await state.set_state(ServiceProcess.cleaning)
 
 
-@dp.message(ServiceProcess.washing)
+@router.message(ServiceProcess.washing)
 async def washing_wrong(message: Message):
     await message.answer("Когда запустишь промывку, нажми кнопку «Запущено».")
 
@@ -568,7 +548,7 @@ async def washing_wrong(message: Message):
 # --- ОБСЛУЖИВАНИЕ: ЗАВЕРШЕНИЕ УБОРКИ И ПЕРЕХОД К РАСХОДНИКАМ ---
 
 
-@dp.message(ServiceProcess.cleaning, F.text == "Завершить уборку на локации")
+@router.message(ServiceProcess.cleaning, F.text == "Завершить уборку на локации")
 async def cleaning_finished(message: Message, state: FSMContext):
     # Кнопка для перехода к расходникам
     supplies_button_kb = ReplyKeyboardMarkup(
@@ -585,7 +565,7 @@ async def cleaning_finished(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.waiting_button)
 
 
-@dp.message(ServiceProcess.cleaning)
+@router.message(ServiceProcess.cleaning)
 async def cleaning_wrong(message: Message):
     await message.answer(
         "Нажми кнопку «Завершить уборку на локации» только после фактического завершения уборки."
@@ -595,7 +575,7 @@ async def cleaning_wrong(message: Message):
 # --- РАСХОДНИКИ: НАЖАТИЕ КНОПКИ "ЗАПОЛНИТЬ..." ---
 
 
-@dp.message(SuppliesFill.waiting_button, F.text == "Заполнить расходники и ингредиенты")
+@router.message(SuppliesFill.waiting_button, F.text == "Заполнить расходники и ингредиенты")
 async def supplies_start(message: Message, state: FSMContext):
     await message.answer(
         "Сначала используй расходные материалы и ингредиенты из остатков на локации.\n"
@@ -608,7 +588,7 @@ async def supplies_start(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.choosing_item)
 
 
-@dp.message(SuppliesFill.waiting_button)
+@router.message(SuppliesFill.waiting_button)
 async def supplies_start_wrong(message: Message):
     await message.answer(
         "Нажми, пожалуйста, кнопку «Заполнить расходники и ингредиенты»."
@@ -618,7 +598,7 @@ async def supplies_start_wrong(message: Message):
 # --- РАСХОДНИКИ: ВЫБОР ПОЗИЦИИ ---
 
 
-@dp.message(SuppliesFill.choosing_item, F.text.in_(SUPPLIES_ITEMS))
+@router.message(SuppliesFill.choosing_item, F.text.in_(SUPPLIES_ITEMS))
 async def supplies_choose_item(message: Message, state: FSMContext):
     item_name = message.text
 
@@ -633,7 +613,7 @@ async def supplies_choose_item(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.entering_quantity)
 
 
-@dp.message(SuppliesFill.choosing_item)
+@router.message(SuppliesFill.choosing_item)
 async def supplies_choose_item_wrong(message: Message):
     await message.answer("Пожалуйста, выбери расходник из списка кнопок.")
 
@@ -641,7 +621,7 @@ async def supplies_choose_item_wrong(message: Message):
 # --- РАСХОДНИКИ: ВВОД КОЛИЧЕСТВА ---
 
 
-@dp.message(SuppliesFill.entering_quantity)
+@router.message(SuppliesFill.entering_quantity)
 async def supplies_enter_quantity(message: Message, state: FSMContext):
     try:
         qty = float(message.text)
@@ -679,7 +659,7 @@ def get_confirm_cancel_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-@dp.message(SuppliesFill.confirm_quantity, F.text == "✅ Подтвердить")
+@router.message(SuppliesFill.confirm_quantity, F.text == "✅ Подтвердить")
 async def confirm_quantity(message: Message, state: FSMContext):
     data = await state.get_data()
     item_name = data.get("pending_item")
@@ -698,7 +678,7 @@ async def confirm_quantity(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.after_item)
 
 
-@dp.message(SuppliesFill.confirm_quantity, F.text == "❌ Отмена")
+@router.message(SuppliesFill.confirm_quantity, F.text == "❌ Отмена")
 async def cancel_quantity(message: Message, state: FSMContext):
     await state.update_data(pending_item=None, pending_qty=None)
 
@@ -712,7 +692,7 @@ async def cancel_quantity(message: Message, state: FSMContext):
 # --- РАСХОДНИКИ: РЕШЕНИЕ — ЕЩЁ ИЛИ ЗАВЕРШИТЬ ---
 
 
-@dp.message(SuppliesFill.after_item, F.text == "Заполнить ещё")
+@router.message(SuppliesFill.after_item, F.text == "Заполнить ещё")
 async def supplies_fill_more(message: Message, state: FSMContext):
     await message.answer(
         "Выбери следующий расходник:",
@@ -721,7 +701,7 @@ async def supplies_fill_more(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.choosing_item)
 
 
-@dp.message(SuppliesFill.after_item, F.text == "Завершить заполнение")
+@router.message(SuppliesFill.after_item, F.text == "Завершить заполнение")
 async def supplies_finish(message: Message, state: FSMContext):
     data = await state.get_data()
     supplies: List[Dict[str, Any]] = data.get("supplies", [])
@@ -747,13 +727,13 @@ async def supplies_finish(message: Message, state: FSMContext):
     await state.set_state(AfterPhotos.point)  # ← Переход к новым фото
 
 
-@dp.message(AfterPhotos.point)
+@router.message(AfterPhotos.point)
 async def after_point_photo_wrong(message: Message):
     await message.answer("Отправьте общий вид локации ПОСЛЕ.")
 
 
 # Фото кофемашины внутри ПОСЛЕ
-@dp.message(AfterPhotos.machine_inside, F.photo)
+@router.message(AfterPhotos.machine_inside, F.photo)
 async def after_machine_inside_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
@@ -803,7 +783,7 @@ def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-@dp.callback_query(F.data == "confirmreport")
+@router.callback_query(F.data == "confirmreport")
 async def save_report(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     try:
@@ -837,7 +817,7 @@ async def save_report(callback: CallbackQuery, state: FSMContext):
         await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
 
 
-@dp.callback_query(F.data.startswith("rate:"))
+@router.callback_query(F.data.startswith("rate:"))
 async def handle_rating(callback: CallbackQuery):
     try:
         parts = callback.data.split(":")
@@ -880,13 +860,13 @@ async def handle_rating(callback: CallbackQuery):
         await callback.answer("Ошибка при обработке оценки", show_alert=True)
 
 
-@dp.message(F.text == "❌ Отмена")
+@router.message(F.text == "❌ Отмена")
 async def global_cancel(message: Message, state: FSMContext):
     await state.clear()
     await message.answer("Сессия отменена. /start", reply_markup=ReplyKeyboardRemove())
 
 
-@dp.message()
+@router.message()
 async def fallback(message: Message):
     await message.answer("Если хочешь начать заново — отправь /start.")
 
@@ -945,8 +925,4 @@ async def main():
         token=API_TOKEN,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    await dp.start_polling(bot)
-
-if __name__ == "__main__":
-    from aiogram import executor
-    executor.start_polling(dp)
+    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
