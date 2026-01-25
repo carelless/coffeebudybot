@@ -1,12 +1,22 @@
 from datetime import datetime
 from typing import List, Dict, Optional
 from collections import defaultdict
-import logging 
+import logging
 from sqlalchemy.orm import joinedload
 
-from models import SessionLocal, CleaningReport, Location
+from models import (
+    SessionLocal,
+    CleaningReport,
+    Location,
+    InventoryItem,
+    LocationStock,
+)
 
-logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
+
+
+# ==================== СТАРЫЕ ФУНКЦИИ (ОТЧЁТЫ / ЛОКАЦИИ) ====================
+
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
     """Сохранить отчет об уборке в БД"""
@@ -51,6 +61,7 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
         db.rollback()
         logging.error(f"Ошибка при сохранении отчета: {str(e)}")
         import traceback
+
         traceback.print_exc()
         return None
     finally:
@@ -63,7 +74,6 @@ def norm_item(s: Optional[str]) -> str:
     Используется для унификации ключей расходников.
     """
     return " ".join((s or "").strip().lower().split())
-
 
 
 def get_reports_by_location(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
@@ -127,6 +137,7 @@ def get_all_locations() -> List[Location]:
         return []
     finally:
         db.close()
+
 
 def set_cleanliness_rating(report_id: int, rating: str) -> bool:
     """Обновить оценку чистоты для отчёта"""
@@ -209,6 +220,343 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
 
     except Exception as e:
         print(f"❌ Ошибка получения месячных данных: {e}")
+        return {}
+    finally:
+        db.close()
+
+
+# ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
+
+
+# ---- InventoryItem (общий склад) ----
+
+
+def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
+    db = SessionLocal()
+    try:
+        return db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
+    except Exception as e:
+        print(f"❌ Ошибка получения InventoryItem по id: {e}")
+        return None
+    finally:
+        db.close()
+
+
+def get_inventory_item_by_name(name: str) -> Optional[InventoryItem]:
+    """Поиск номенклатуры по имени (без нормализации, т.к. в БД хранится уже нормализованное имя/чистое имя)"""
+    db = SessionLocal()
+    try:
+        return db.query(InventoryItem).filter(InventoryItem.name == name).first()
+    except Exception as e:
+        print(f"❌ Ошибка получения InventoryItem по имени: {e}")
+        return None
+    finally:
+        db.close()
+
+
+def list_inventory_items() -> List[InventoryItem]:
+    """Все позиции склада (для страницы /inventory)"""
+    db = SessionLocal()
+    try:
+        return db.query(InventoryItem).order_by(InventoryItem.name).all()
+    except Exception as e:
+        print(f"❌ Ошибка получения списка InventoryItem: {e}")
+        return []
+    finally:
+        db.close()
+
+
+def create_inventory_item(
+    name: str,
+    unit: str,
+    global_stock: float = 0.0,
+    min_global_stock: float = 0.0,
+) -> Optional[InventoryItem]:
+    """Создать новую номенклатуру на складе"""
+    db = SessionLocal()
+    try:
+        item = InventoryItem(
+            name=name,
+            unit=unit,
+            global_stock=global_stock,
+            min_global_stock=min_global_stock,
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return item
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка создания InventoryItem: {e}")
+        return None
+    finally:
+        db.close()
+
+
+def update_inventory_item(
+    item_id: int,
+    name: Optional[str] = None,
+    unit: Optional[str] = None,
+    global_stock: Optional[float] = None,
+    min_global_stock: Optional[float] = None,
+) -> bool:
+    """Обновить поля номенклатуры (для редактирования из дашборда)"""
+    db = SessionLocal()
+    try:
+        item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
+        if not item:
+            return False
+
+        if name is not None:
+            item.name = name
+        if unit is not None:
+            item.unit = unit
+        if global_stock is not None:
+            item.global_stock = float(global_stock)
+        if min_global_stock is not None:
+            item.min_global_stock = float(min_global_stock)
+
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка обновления InventoryItem: {e}")
+        return False
+    finally:
+        db.close()
+
+
+def delete_inventory_item(item_id: int) -> bool:
+    """Удалить номенклатуру (осторожно: может быть связана с LocationStock)"""
+    db = SessionLocal()
+    try:
+        item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
+        if not item:
+            return False
+        db.delete(item)
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка удаления InventoryItem: {e}")
+        return False
+    finally:
+        db.close()
+
+
+# ---- LocationStock (остатки по точкам) ----
+
+
+def get_location_stock(location_id: int, item_id: int) -> Optional[LocationStock]:
+    """Получить остаток конкретного товара на конкретной локации"""
+    db = SessionLocal()
+    try:
+        return (
+            db.query(LocationStock)
+            .filter(
+                LocationStock.location_id == location_id,
+                LocationStock.item_id == item_id,
+            )
+            .first()
+        )
+    except Exception as e:
+        print(f"❌ Ошибка получения LocationStock: {e}")
+        return None
+    finally:
+        db.close()
+
+
+def list_location_stocks_by_location(location_id: int) -> List[LocationStock]:
+    """Все остатки по конкретной локации (для карточки точки)"""
+    db = SessionLocal()
+    try:
+        return (
+            db.query(LocationStock)
+            .options(joinedload(LocationStock.item))  # чтобы в шаблоне сразу был item.name
+            .filter(LocationStock.location_id == location_id)
+            .order_by(LocationStock.item_id)
+            .all()
+        )
+    except Exception as e:
+        print(f"❌ Ошибка получения остатков по локации: {e}")
+        return []
+    finally:
+        db.close()
+
+
+def list_location_stocks_by_item(item_id: int) -> List[LocationStock]:
+    """Остатки конкретного товара по всем локациям"""
+    db = SessionLocal()
+    try:
+        return (
+            db.query(LocationStock)
+            .options(joinedload(LocationStock.location))
+            .filter(LocationStock.item_id == item_id)
+            .order_by(LocationStock.location_id)
+            .all()
+        )
+    except Exception as e:
+        print(f"❌ Ошибка получения остатков по товару: {e}")
+        return []
+    finally:
+        db.close()
+
+
+def set_location_stock(
+    location_id: int,
+    item_id: int,
+    current_stock: float,
+    min_location_stock: Optional[float] = None,
+) -> bool:
+    """
+    Установить или обновить остаток на локации.
+    Используется для ручного ввода/правки остатков на странице /inventory.
+    """
+    db = SessionLocal()
+    try:
+        stock = (
+            db.query(LocationStock)
+            .filter(
+                LocationStock.location_id == location_id,
+                LocationStock.item_id == item_id,
+            )
+            .first()
+        )
+
+        if not stock:
+            stock = LocationStock(
+                location_id=location_id,
+                item_id=item_id,
+                current_stock=float(current_stock),
+                min_location_stock=float(min_location_stock) if min_location_stock is not None else 0.0,
+            )
+            db.add(stock)
+        else:
+            stock.current_stock = float(current_stock)
+            if min_location_stock is not None:
+                stock.min_location_stock = float(min_location_stock)
+
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка установки LocationStock: {e}")
+        return False
+    finally:
+        db.close()
+
+
+def adjust_location_stock(
+    location_id: int,
+    item_id: int,
+    delta: float,
+) -> bool:
+    """
+    Изменить остаток на локации на delta (может быть отрицательной).
+    Этим потом удобно будет списывать расходники из отчётов бота.
+    """
+    db = SessionLocal()
+    try:
+        stock = (
+            db.query(LocationStock)
+            .filter(
+                LocationStock.location_id == location_id,
+                LocationStock.item_id == item_id,
+            )
+            .first()
+        )
+
+        if not stock:
+            # если записи нет — создаём с текущим остатком = delta
+            stock = LocationStock(
+                location_id=location_id,
+                item_id=item_id,
+                current_stock=float(delta),
+            )
+            db.add(stock)
+        else:
+            stock.current_stock = float(stock.current_stock or 0) + float(delta)
+
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка изменения LocationStock (delta): {e}")
+        return False
+    finally:
+        db.close()
+
+
+# ---- Агрегированные выборки для дашборда / алертов ----
+
+
+def get_inventory_dashboard_data() -> Dict[str, Dict]:
+    """
+    Агрегированные данные для страницы /inventory:
+    - список всех items с общим остатком и флагом, что ниже глобального минимума;
+    - по каждому item — остатки по локациям и флаги ниже локальных минимумов.
+    """
+    db = SessionLocal()
+    try:
+        items = db.query(InventoryItem).order_by(InventoryItem.name).all()
+        stocks = (
+            db.query(LocationStock)
+            .options(
+                joinedload(LocationStock.location),
+                joinedload(LocationStock.item),
+            )
+            .all()
+        )
+
+        # индексируем остатки по item_id
+        stocks_by_item: Dict[int, List[LocationStock]] = defaultdict(list)
+        for s in stocks:
+            stocks_by_item[s.item_id].append(s)
+
+        result: Dict[str, Dict] = {}
+
+        for item in items:
+            item_stocks = stocks_by_item.get(item.id, [])
+            total_by_locations = sum(float(s.current_stock or 0) for s in item_stocks)
+
+            # на случай, если ты захочешь рассматривать global_stock как "центральный склад",
+            # а total_by_locations — как сумму по точкам
+            total_global = float(item.global_stock or 0)
+
+            locations_data = []
+            for s in item_stocks:
+                current = float(s.current_stock or 0)
+                min_loc = float(s.min_location_stock or 0)
+                below_min = min_loc > 0 and current <= min_loc
+                locations_data.append(
+                    {
+                        "location_id": s.location_id,
+                        "location_name": s.location.name if s.location else None,
+                        "current_stock": current,
+                        "min_location_stock": min_loc,
+                        "below_min": below_min,
+                    }
+                )
+
+            below_global_min = float(item.min_global_stock or 0) > 0 and total_global <= float(
+                item.min_global_stock or 0
+            )
+
+            result[item.id] = {
+                "item_id": item.id,
+                "name": item.name,
+                "unit": item.unit,
+                "global_stock": total_global,
+                "min_global_stock": float(item.min_global_stock or 0),
+                "below_global_min": below_global_min,
+                "locations": locations_data,
+                "total_on_locations": total_by_locations,
+            }
+
+        return result
+
+    except Exception as e:
+        print(f"❌ Ошибка получения данных для inventory dashboard: {e}")
         return {}
     finally:
         db.close()

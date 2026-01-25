@@ -2,7 +2,7 @@ import os
 import asyncio
 from datetime import datetime, timedelta
 
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify, request, redirect, url_for
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 
@@ -11,6 +11,13 @@ from database import (
     get_all_locations,
     get_location_summary,
     get_monthly_supplies_by_location,
+    # склад:
+    list_inventory_items,
+    get_inventory_dashboard_data,
+    set_location_stock,
+    create_inventory_item,
+    update_inventory_item,
+    delete_inventory_item,
 )
 
 from aiogram import Bot
@@ -18,7 +25,6 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from bot import dp, init_bot
-
 
 app = Flask(__name__)
 
@@ -183,6 +189,76 @@ def dashboard():
         )
     finally:
         db.close()
+
+
+@app.route("/inventory", methods=["GET", "POST"])
+def inventory():
+    """
+    Страница склада.
+    GET: показывает таблицу номенклатуры и остатков по локациям.
+    POST: простейшие операции редактирования (добавить/обновить/удалить/обновить остаток).
+    """
+    if request.method == "POST":
+        action = request.form.get("action")
+
+        # Добавить номенклатуру
+        if action == "create_item":
+            name = request.form.get("name") or ""
+            unit = request.form.get("unit") or ""
+            global_stock = float(request.form.get("global_stock") or 0)
+            min_global_stock = float(request.form.get("min_global_stock") or 0)
+            create_inventory_item(
+                name=name,
+                unit=unit,
+                global_stock=global_stock,
+                min_global_stock=min_global_stock,
+            )
+            return redirect(url_for("inventory"))
+
+        # Обновить номенклатуру
+        if action == "update_item":
+            item_id = int(request.form.get("item_id"))
+            name = request.form.get("name")
+            unit = request.form.get("unit")
+            global_stock = request.form.get("global_stock")
+            min_global_stock = request.form.get("min_global_stock")
+            update_inventory_item(
+                item_id=item_id,
+                name=name,
+                unit=unit,
+                global_stock=float(global_stock) if global_stock not in (None, "") else None,
+                min_global_stock=float(min_global_stock) if min_global_stock not in (None, "") else None,
+            )
+            return redirect(url_for("inventory"))
+
+        # Удалить номенклатуру
+        if action == "delete_item":
+            item_id = int(request.form.get("item_id"))
+            delete_inventory_item(item_id)
+            return redirect(url_for("inventory"))
+
+        # Установить/обновить остаток по локации
+        if action == "set_location_stock":
+            item_id = int(request.form.get("item_id"))
+            location_id = int(request.form.get("location_id"))
+            current_stock = float(request.form.get("current_stock") or 0)
+            min_location_stock = request.form.get("min_location_stock")
+            set_location_stock(
+                location_id=location_id,
+                item_id=item_id,
+                current_stock=current_stock,
+                min_location_stock=float(min_location_stock) if min_location_stock not in (None, "") else None,
+            )
+            return redirect(url_for("inventory"))
+
+    # GET: данные для отображения
+    inventory_data = get_inventory_dashboard_data()
+    locations = get_all_locations()
+    return render_template(
+        "inventory.html",
+        inventory_data=inventory_data,
+        locations=locations,
+    )
 
 
 @app.route("/webhook", methods=["POST"])

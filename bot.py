@@ -892,7 +892,7 @@ async def cmd_last_report(message: Message):
             f"⭐ Оценка чистоты: {report.cleanliness_rating or 'ещё нет'}\n\n"
             f"📦 Расходники:\n{supplies_text}"
         )
-        await message.answer(text)
+        await message.answer(text, parse_mode=None)
     except Exception as e:
         logging.exception("Ошибка в /last_report", exc_info=e)
         await message.answer("❌ Не удалось получить последний отчёт. Попробуй позже.")

@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, 
 from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 import os
 
+
 # ============ НАСТРОЙКА БД (SQLite) ============
 Base = declarative_base()
 
@@ -23,6 +24,7 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 # ============ МОДЕЛИ ============
+
 
 class User(Base):
     """Пользователь (опционально)"""
@@ -45,7 +47,18 @@ class Location(Base):
     address = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.now)
 
-    reports = relationship("CleaningReport", back_populates="location", cascade="all, delete-orphan")
+    reports = relationship(
+        "CleaningReport",
+        back_populates="location",
+        cascade="all, delete-orphan",
+    )
+
+    # связи со складом по локациям
+    location_stocks = relationship(
+        "LocationStock",
+        back_populates="location",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self):
         return f"<Location: {self.name}>"
@@ -85,6 +98,65 @@ class CleaningReport(Base):
 
     def __repr__(self):
         return f"<Report #{self.id}>"
+
+
+# ============ СКЛАД ============
+
+
+class InventoryItem(Base):
+    """
+    Номенклатура склада (ингредиенты / расходники).
+    Примеры:
+      - Кофе, единица: граммы
+      - Вода, единица: баллоны
+      - Стаканы, единица: упаковки
+    """
+    __tablename__ = "inventory_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, index=True, nullable=False)
+    unit = Column(String(50), nullable=False)  # граммы, упаковки, бутылки и т.п.
+
+    # Минимальный общий остаток на СКЛАДЕ (не на точке),
+    # при котором нужно бить тревогу
+    min_global_stock = Column(Float, default=0.0)
+
+    # Текущий общий остаток на складе (в тех же единицах, что unit)
+    global_stock = Column(Float, default=0.0)
+
+    # связи с остатками по локациям
+    location_stocks = relationship(
+        "LocationStock",
+        back_populates="item",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self):
+        return f"<InventoryItem: {self.name} ({self.unit})>"
+
+
+class LocationStock(Base):
+    """
+    Остатки конкретного ингредиента на конкретной локации.
+    """
+    __tablename__ = "location_stocks"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
+    item_id = Column(Integer, ForeignKey("inventory_items.id"), index=True, nullable=False)
+
+    # Текущий остаток на локации (в тех же единицах, что unit у InventoryItem)
+    current_stock = Column(Float, default=0.0)
+
+    # Минимальный остаток на ЭТОЙ локации, ниже которого нужен алерт
+    min_location_stock = Column(Float, default=0.0)
+
+    location = relationship("Location", back_populates="location_stocks")
+    item = relationship("InventoryItem", back_populates="location_stocks")
+
+    def __repr__(self):
+        return f"<LocationStock: loc={self.location_id}, item={self.item_id}, stock={self.current_stock}>"
 
 
 # ============ ИНИЦИАЛИЗАЦИЯ ============
