@@ -92,7 +92,6 @@ def parse_date_str(s):
 
 # ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
 
-
 def get_current_user():
     uid = session.get("user_id")
     if not uid:
@@ -153,7 +152,9 @@ def verify_telegram_auth(data: dict, bot_token: str) -> bool:
     data_check_string = "\n".join(data_check_arr)
 
     secret_key = hashlib.sha256(bot_token.encode()).digest()
-    calculated_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+    calculated_hash = hmac.new(
+        secret_key, data_check_string.encode(), hashlib.sha256
+    ).hexdigest()
 
     return calculated_hash == received_hash
 
@@ -236,24 +237,73 @@ def logout():
     return redirect(url_for("login"))
 
 
-@app.route("/debug_users")
+@app.route("/debug_users", methods=["GET", "POST"])
 def debug_users():
     db = SessionLocal()
-    try:
-        users = db.query(User).all()
-        if not users:
-            return "no users"
-        lines = [
-            f"id={u.id}, username={u.username}, role={u.role}"
-            for u in users
-        ]
-        return "<br>".join(lines)
-    finally:
-        db.close()
+
+    if request.method == "POST":
+        user_id = request.form.get("user_id")
+        new_role = request.form.get("role")
+
+        if user_id and new_role in ("admin", "worker"):
+            try:
+                user = db.query(User).filter(User.id == int(user_id)).first()
+                if user:
+                    user.role = new_role
+                    db.commit()
+            except Exception as e:
+                db.rollback()
+                db.close()
+                return f"Error: {e}", 500
+
+    users = db.query(User).all()
+    db.close()
+
+    rows = []
+    for u in users:
+        rows.append(
+            f"<tr>"
+            f"<td>{u.id}</td>"
+            f"<td>{u.username}</td>"
+            f"<td>{u.role}</td>"
+            f"</tr>"
+        )
+
+    rows_html = "\n".join(rows)
+
+    html = f"""
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Debug users</title>
+    </head>
+    <body>
+        <h1>Users</h1>
+        <table border="1" cellpadding="5" cellspacing="0">
+            <tr><th>id</th><th>username</th><th>role</th></tr>
+            {rows_html}
+        </table>
+
+        <h2>Change role</h2>
+        <form method="post">
+            <label>User ID:
+                <input type="number" name="user_id" required>
+            </label>
+            <label>Role:
+                <select name="role">
+                    <option value="worker">worker</option>
+                    <option value="admin">admin</option>
+                </select>
+            </label>
+            <button type="submit">Update role</button>
+        </form>
+    </body>
+    </html>
+    """
+    return html
 
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
-
 
 @app.route("/api/reports")
 @login_required
@@ -376,7 +426,7 @@ def dashboard():
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
             start_date=start_date.strftime("%d.%m.%Y"),
-            end_date=end_date.strftime("%d.%м.%Y"),
+            end_date=end_date.strftime("%d.%m.%Y"),
             currentyear=currentyear,
             all_totalcost=round(all_totalcost, 2),
             all_reportcount=all_reportcount,
@@ -451,7 +501,9 @@ def export_inventory_csv():
     """Экспорт текущего состояния склада в CSV."""
     inventory_data = get_inventory_dashboard_data()
 
-    lines = ["item_id;name;unit;global_stock;min_global_stock;location;location_stock;min_location_stock"]
+    lines = [
+        "item_id;name;unit;global_stock;min_global_stock;location;location_stock;min_location_stock"
+    ]
     for _id, item in inventory_data.items():
         base = f"{item['item_id']};{item['name']};{item['unit']};{item['global_stock']};{item['min_global_stock']}"
         if item["locations"]:
@@ -490,7 +542,9 @@ def inventory():
             name = request.form.get("name") or ""
             unit = request.form.get("unit") or ""
             global_stock = float(request.form.get("global_stock") or 0)
-            min_global_stock = float(request.form.get("min_global_stock") or 0)
+            min_global_stock = float(
+                request.form.get("min_global_stock") or 0
+            )
             create_inventory_item(
                 name=name,
                 unit=unit,
@@ -509,8 +563,12 @@ def inventory():
                 item_id=item_id,
                 name=name,
                 unit=unit,
-                global_stock=float(global_stock) if global_stock not in (None, "") else None,
-                min_global_stock=float(min_global_stock) if min_global_stock not in (None, "") else None,
+                global_stock=float(global_stock)
+                if global_stock not in (None, "")
+                else None,
+                min_global_stock=float(min_global_stock)
+                if min_global_stock not in (None, "")
+                else None,
             )
             return redirect(url_for("inventory"))
 
@@ -528,7 +586,9 @@ def inventory():
                 location_id=location_id,
                 item_id=item_id,
                 current_stock=current_stock,
-                min_location_stock=float(min_location_stock) if min_location_stock not in (None, "") else None,
+                min_location_stock=float(min_location_stock)
+                if min_location_stock not in (None, "")
+                else None,
             )
             return redirect(url_for("inventory"))
 
