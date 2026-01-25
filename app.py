@@ -13,43 +13,43 @@ from database import (
     get_monthly_supplies_by_location,
 )
 
-# >>> добавлено: импорт из bot.py
-from aiogram import Bot, Dispatcher
+from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import Update
-from bot import dp, router, init_bot
+
+from bot import dp, init_bot
 
 
-# >>> создаём Flask
 app = Flask(__name__)
 
 init_db()
 
-# >>> конфиг токена (используем API_TOKEN, как в bot.py;
-# >>> на Render должен быть Environment Variable API_TOKEN)
 API_TOKEN = os.getenv("API_TOKEN")
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is not set")
 
-# >>> создаём Bot и Dispatcher один раз
 bot = Bot(
     token=API_TOKEN,
     default=DefaultBotProperties(parse_mode=ParseMode.HTML),
 )
-# dp уже создан внутри bot.py, router уже включён в dp
-# (dp = Dispatcher(); router = Router(); dp.include_router(router))
+
 WEBHOOK_URL = "https://coffeebudybot.onrender.com/webhook"
 
+# флаг и ленивый init бота/роутеров
+_bot_inited = False
 
-# >>> инициализируем глобальный bot внутри bot.py,
-# >>> чтобы save_photo_locally и save_to_database могли работать
-async def _init_bot():
+
+async def _init_bot_async():
     await init_bot(bot)
 
-# при импорте модуля запускаем инициализацию в текущем event loop
-loop = asyncio.get_event_loop()
-loop.run_until_complete(_init_bot())
+
+def ensure_bot_inited():
+    global _bot_inited
+    if not _bot_inited:
+        print(">>> init_bot() start")
+        asyncio.run(_init_bot_async())
+        _bot_inited = True
+        print(">>> init_bot() done")
 
 
 def parse_date_str(s):
@@ -182,19 +182,22 @@ def dashboard():
         db.close()
 
 
-# >>> новый роут для Telegram webhook
 @app.route("/webhook", methods=["POST"])
 def telegram_webhook():
+    ensure_bot_inited()
+
+    print(">>> /webhook called")
     data = request.get_json(force=True, silent=True)
+    print(">>> incoming json:", data)
+
     if not data:
-        return {"ok": False}, 400
+        return "no data", 400
 
-    loop = asyncio.get_event_loop()
-    loop.create_task(dp.feed_raw_update(bot, data))
+    # aiogram 3: кормим raw update
+    asyncio.run(dp.feed_raw_update(bot, data))
 
-    return {"ok": True}, 200
+    return "ok", 200
 
 
 if __name__ == "__main__":
-    # Локальный запуск (на Render будет gunicorn app:app)
     app.run(host="0.0.0.0", port=5000, debug=True)
