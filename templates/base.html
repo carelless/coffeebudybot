@@ -26,6 +26,19 @@
         </a>
     </div>
     <div class="content">
+
+        <!-- Верхняя панель с пользователем и выходом -->
+        <div class="d-flex justify-content-end align-items-center mb-3">
+            {% if current_user %}
+                <span class="me-2">
+                    {{ current_user.username }} ({{ current_role }})
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary">
+                    Выйти
+                </a>
+            {% endif %}
+        </div>
+
         {% block content %}{% endblock %}
     </div>
 </div>
