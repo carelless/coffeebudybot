@@ -39,6 +39,8 @@ bot = Bot(
 )
 # dp уже создан внутри bot.py, router уже включён в dp
 # (dp = Dispatcher(); router = Router(); dp.include_router(router))
+WEBHOOK_URL = "https://coffeebudybot.onrender.com/webhook"
+
 
 # >>> инициализируем глобальный bot внутри bot.py,
 # >>> чтобы save_photo_locally и save_to_database могли работать
@@ -183,17 +185,22 @@ def dashboard():
 # >>> новый роут для Telegram webhook
 @app.route("/webhook", methods=["POST"])
 def telegram_webhook():
-    data = request.get_json()
+    data = request.get_json(force=True, silent=True)
     if not data:
-        return {"ok": False}
+        return {"ok": False}, 400
 
     loop = asyncio.get_event_loop()
-    # вместо Update(**data) используем feed_raw_update
     loop.create_task(dp.feed_raw_update(bot, data))
 
-    return {"ok": True}
+    return {"ok": True}, 200
 
 
+@app.before_first_request
+def setup_webhook():
+    async def _set():
+        await bot.set_webhook(WEBHOOK_URL)
+        print("WEBHOOK SET TO", WEBHOOK_URL)
+    asyncio.get_event_loop().create_task(_set())
 
 if __name__ == "__main__":
     # Локальный запуск (на Render будет gunicorn app:app)
