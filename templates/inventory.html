@@ -104,28 +104,58 @@
       <form method="post"
             style="padding:12px 12px 8px 12px; border-bottom:1px solid #f0d4ae; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
         <input type="hidden" name="action" value="create_item">
-        <input class="form-control"
+
+        <!-- Категория -->
+        <select id="preset-category-select"
+                style="min-width:160px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+          <option value="">Категория...</option>
+          {% for cat in preset_categories %}
+          <option value="{{ cat.code }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Позиция из пресетов -->
+        <select id="preset-item-select"
+                style="min-width:180px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+          <option value="">Позиция из списка...</option>
+          {% for cat in preset_categories %}
+            {% for p in cat["items"] %}
+              <option value="{{ p.name }}" data-unit="{{ p.unit }}" data-category="{{ cat.code }}" style="display:none;">
+                {{ p.name }} ({{ p.unit }})
+              </option>
+            {% endfor %}
+          {% endfor %}
+        </select>
+
+        <!-- Свободный ввод названия и ед. -->
+        <input id="item-name-input"
+               class="form-control"
                name="name"
                placeholder="Название"
                required
                style="flex:1; min-width:150px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
-        <input class="form-control"
+
+        <input id="item-unit-input"
+               class="form-control"
                name="unit"
                placeholder="Единица (г, шт, л)"
                required
                style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+
         <input class="form-control"
                name="global_stock"
                placeholder="Общий остаток"
                type="number"
                step="0.01"
                style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+
         <input class="form-control"
                name="min_global_stock"
                placeholder="Мин. общий"
                type="number"
                step="0.01"
                style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+
         <button type="submit"
                 style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 14px; font-size:13px; cursor:pointer;">
           ➕ Добавить
@@ -290,4 +320,54 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function() {
+    const catSelect = document.getElementById('preset-category-select');
+    const itemSelect = document.getElementById('preset-item-select');
+    const nameInput = document.getElementById('item-name-input');
+    const unitInput = document.getElementById('item-unit-input');
+
+    function filterItemsByCategory() {
+      const catCode = catSelect.value;
+      const options = itemSelect.options;
+      itemSelect.value = "";
+      for (let i = 0; i < options.length; i++) {
+        const opt = options[i];
+        const optCat = opt.getAttribute('data-category');
+        if (!optCat) {
+          // placeholder "Позиция из списка..."
+          opt.style.display = "";
+          continue;
+        }
+        if (!catCode) {
+          opt.style.display = "none";
+        } else {
+          opt.style.display = (optCat === catCode) ? "" : "none";
+        }
+      }
+    }
+
+    if (catSelect && itemSelect) {
+      catSelect.addEventListener('change', function() {
+        filterItemsByCategory();
+      });
+
+      itemSelect.addEventListener('change', function() {
+        const opt = this.options[this.selectedIndex];
+        const val = opt.value;
+        const unit = opt.getAttribute('data-unit') || '';
+        if (val) {
+          nameInput.value = val;
+          if (!unitInput.value) {
+            unitInput.value = unit;
+          }
+        }
+      });
+
+      // начальный фильтр (скроем всё, пока не выбрана категория)
+      filterItemsByCategory();
+    }
+  })();
+</script>
 {% endblock %}

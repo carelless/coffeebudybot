@@ -18,7 +18,8 @@ from database import (
     create_inventory_item,
     update_inventory_item,
     delete_inventory_item,
-    get_low_stock_alerts,  # добавим в database.py
+    get_low_stock_alerts,
+    get_preset_categories,
 )
 
 from aiogram import Bot
@@ -353,10 +354,12 @@ def inventory():
     # GET: данные для отображения
     inventory_data = get_inventory_dashboard_data()
     locations = get_all_locations()
+    preset_categories = get_preset_categories()
     return render_template(
         "inventory.html",
         inventory_data=inventory_data,
         locations=locations,
+        preset_categories=preset_categories,
         active_page="inventory",
         currentdate=datetime.now().strftime("%d.%m.%Y"),
     )

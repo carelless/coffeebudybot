@@ -580,8 +580,7 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
             item_stocks = stocks_by_item.get(item.id, [])
             total_by_locations = sum(float(s.current_stock or 0) for s in item_stocks)
 
-            # на случай, если ты захочешь рассматривать global_stock как "центральный склад",
-            # а total_by_locations — как сумму по точкам
+            # total_global трактуем как "центральный склад"
             total_global = float(item.global_stock or 0)
 
             locations_data = []
@@ -655,3 +654,48 @@ def get_low_stock_alerts() -> List[Dict]:
             }
         )
     return alerts
+
+
+# ---- Пресеты категорий и позиций для склада ----
+
+PRESET_CATEGORIES: List[Dict] = [
+    {
+        "code": "ingredients",
+        "name": "Ингредиенты",
+        "items": [
+            {"name": "Кофе", "unit": "г"},
+            {"name": "Сухое молоко", "unit": "г"},
+            {"name": "Шоколад", "unit": "г"},
+            {"name": "Раф смесь", "unit": "г"},
+            {"name": "Сахар", "unit": "г"},
+            {"name": "Сиропы", "unit": "уп"},
+        ],
+    },
+    {
+        "code": "equipment",
+        "name": "Оборудование и упаковки",
+        "items": [
+            {"name": "Крышки", "unit": "уп"},
+            {"name": "Стаканы", "unit": "уп"},
+            {"name": "Размешиватели", "unit": "уп"},
+            {"name": "Держатели двойные", "unit": "шт"},
+            {"name": "Салфетки сухие", "unit": "уп"},
+            {"name": "Влажные салфетки", "unit": "уп"},
+        ],
+    },
+    {
+        "code": "other",
+        "name": "Прочие расходники",
+        "items": [
+            {"name": "Вода", "unit": "балл."},
+        ],
+    },
+]
+
+
+def get_preset_categories() -> List[Dict]:
+    """
+    Вернуть список категорий и позиций для выпадающих списков на складе.
+    Структура PRESET_CATEGORIES.
+    """
+    return PRESET_CATEGORIES
