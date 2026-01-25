@@ -14,13 +14,86 @@
           Управление номенклатурой и остатками по локациям
         </div>
       </div>
-      <div class="date-badge">
-        Дата: {{ currentdate if currentdate is defined else "" }}
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a href="{{ url_for('export_inventory_csv') }}"
+           style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 12px; font-size:13px; text-decoration:none; cursor:pointer;">
+          ⬇️ Экспорт склада (CSV)
+        </a>
+        <div class="date-badge">
+          Дата: {{ currentdate if currentdate is defined else "" }}
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="tab-content active" style="margin-top:16px;">
+  <!-- Алерты по остаткам -->
+  <div class="tab-content active" style="margin-top:16px; margin-bottom:16px;">
+    <h3 style="font-size:16px; margin-bottom:8px;">⚠ Алерты по остаткам</h3>
+    {% set low_items = [] %}
+    {% for item_id, item in inventory_data.items() %}
+      {% if item.below_global_min %}
+        {% set _ = low_items.append(item) %}
+      {% else %}
+        {% for s in item.locations %}
+          {% if s.below_min %}
+            {% set _ = low_items.append(item) %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+
+    {% if low_items %}
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Ингредиент</th>
+            <th>Глобальный остаток</th>
+            <th>Мин. глобальный</th>
+            <th>Проблемные локации</th>
+          </tr>
+          </thead>
+          <tbody>
+          {% for item in low_items %}
+            <tr>
+              <td>{{ item.name }} <span class="tag">{{ item.unit }}</span></td>
+              <td>{{ item.global_stock }}</td>
+              <td>{{ item.min_global_stock }}</td>
+              <td>
+                {% set bad_locs = [] %}
+                {% for s in item.locations %}
+                  {% if s.below_min %}
+                    {% set _ = bad_locs.append(s) %}
+                  {% endif %}
+                {% endfor %}
+                {% if item.below_global_min %}
+                  <span class="tag" style="background:#ffe4e6; color:#b91c1c; margin-right:4px;">
+                    центр. склад
+                  </span>
+                {% endif %}
+                {% if bad_locs %}
+                  {% for s in bad_locs %}
+                    <span class="tag" style="margin:2px 4px 2px 0;">
+                      {{ s.location_name }} ({{ s.current_stock }})
+                    </span>
+                  {% endfor %}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="no-data">Все остатки выше минимальных значений.</p>
+    {% endif %}
+  </div>
+
+  <!-- Номенклатура -->
+  <div class="tab-content active" style="margin-top:0;">
     <h3 style="font-size:16px; margin-bottom:10px;">Номенклатура</h3>
     <p class="metric-hint" style="margin-bottom:10px;">
       Добавляй и редактируй позиции склада, указывай общий и минимальный остаток.

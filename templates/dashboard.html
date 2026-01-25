@@ -14,8 +14,14 @@
           Сводка по уборкам и расходам
         </div>
       </div>
-      <div class="date-badge">
-        Дата: {{ currentdate }}
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a href="{{ url_for('export_reports_csv', start=start_date, end=end_date) }}"
+           style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 12px; font-size:13px; text-decoration:none; cursor:pointer;">
+          ⬇️ Экспорт отчётов (CSV)
+        </a>
+        <div class="date-badge">
+          Дата: {{ currentdate }}
+        </div>
       </div>
     </div>
   </div>
@@ -51,10 +57,10 @@
         <div class="metric-badge">📍</div>
       </div>
       <div class="metric-card">
-        <div class="metric-label">Год</div>
-        <div class="metric-value">{{ currentyear }}</div>
-        <div class="metric-hint">Для помесячной аналитики</div>
-        <div class="metric-badge">📆</div>
+        <div class="metric-label">Проблемных ингредиентов</div>
+        <div class="metric-value">{{ alert_items_count }}</div>
+        <div class="metric-hint">Ниже глобального или локального минимума</div>
+        <div class="metric-badge">⚠️ Склад</div>
       </div>
     </div>
 

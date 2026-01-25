@@ -2,7 +2,7 @@ import os
 import asyncio
 from datetime import datetime, timedelta
 
-from flask import Flask, render_template, jsonify, request, redirect, url_for
+from flask import Flask, render_template, jsonify, request, redirect, url_for, Response
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 
@@ -18,6 +18,7 @@ from database import (
     create_inventory_item,
     update_inventory_item,
     delete_inventory_item,
+    get_low_stock_alerts,  # добавим в database.py
 )
 
 from aiogram import Bot
@@ -171,6 +172,18 @@ def dashboard():
             loc_id = r.location.id
             recentreports_by_location.setdefault(loc_id, []).append(r)
 
+        # алерты по складу для метрики
+        inventory_data = get_inventory_dashboard_data()
+        alert_items_count = 0
+        for _id, item in inventory_data.items():
+            if item["below_global_min"]:
+                alert_items_count += 1
+                continue
+            for s in item["locations"]:
+                if s["below_min"]:
+                    alert_items_count += 1
+                    break
+
         return render_template(
             "dashboard.html",
             locations=locations,
@@ -186,10 +199,95 @@ def dashboard():
             all_reportcount=all_reportcount,
             locationstats=locationstats,
             monthlybylocation=monthlybylocation,
+            alert_items_count=alert_items_count,
             active_page="dashboard",
         )
     finally:
         db.close()
+
+
+@app.route("/export/reports")
+def export_reports_csv():
+    """Экспорт отчётов за период в CSV."""
+    db = SessionLocal()
+    try:
+        start_param = request.args.get("start", "")
+        end_param = request.args.get("end", "")
+
+        if start_param:
+            start_date = parse_date_str(start_param)
+        else:
+            start_date = (datetime.now() - timedelta(days=30)).date()
+
+        if end_param:
+            end_date = parse_date_str(end_param)
+        else:
+            end_date = datetime.now().date()
+
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time())
+
+        reports = (
+            db.query(CleaningReport)
+            .options(joinedload(CleaningReport.location))
+            .filter(CleaningReport.created_at >= start_dt)
+            .filter(CleaningReport.created_at <= end_dt)
+            .order_by(CleaningReport.created_at.desc())
+            .all()
+        )
+
+        lines = ["id;location;date;start_time;end_time;user_id;total_cost"]
+        for r in reports:
+            loc_name = r.location.name if r.location else ""
+            date_str = r.created_at.strftime("%d.%m.%Y") if r.created_at else ""
+            start_str = r.start_time.strftime("%H:%M") if r.start_time else ""
+            end_str = r.end_time.strftime("%H:%M") if r.end_time else ""
+            user_id = r.user_id or ""
+            total_cost = r.total_cost or 0
+            line = f"{r.id};{loc_name};{date_str};{start_str};{end_str};{user_id};{total_cost}"
+            lines.append(line)
+
+        csv_data = "\n".join(lines)
+        filename = f"reports_{start_date.strftime('%Y%m%d')}_{end_date.strftime('%Y%m%d')}.csv"
+
+        return Response(
+            csv_data,
+            mimetype="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}",
+            },
+        )
+    finally:
+        db.close()
+
+
+@app.route("/export/inventory")
+def export_inventory_csv():
+    """Экспорт текущего состояния склада в CSV."""
+    inventory_data = get_inventory_dashboard_data()
+
+    lines = ["item_id;name;unit;global_stock;min_global_stock;location;location_stock;min_location_stock"]
+    for _id, item in inventory_data.items():
+        base = f"{item['item_id']};{item['name']};{item['unit']};{item['global_stock']};{item['min_global_stock']}"
+        if item["locations"]:
+            for s in item["locations"]:
+                loc_name = s["location_name"] or ""
+                line = f"{base};{loc_name};{s['current_stock']};{s['min_location_stock']}"
+                lines.append(line)
+        else:
+            line = f"{base};;;"
+            lines.append(line)
+
+    csv_data = "\n".join(lines)
+    filename = "inventory.csv"
+
+    return Response(
+        csv_data,
+        mimetype="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}",
+        },
+    )
 
 
 @app.route("/inventory", methods=["GET", "POST"])
@@ -260,7 +358,15 @@ def inventory():
         inventory_data=inventory_data,
         locations=locations,
         active_page="inventory",
+        currentdate=datetime.now().strftime("%d.%m.%Y"),
     )
+
+
+@app.route("/api/low_stock")
+def api_low_stock():
+    """API для алертов по складу (бот/интеграции)."""
+    alerts = get_low_stock_alerts()
+    return jsonify(alerts)
 
 
 @app.route("/webhook", methods=["POST"])

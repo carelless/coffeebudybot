@@ -19,14 +19,16 @@ logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %
 
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
-    """Сохранить отчет об уборке в БД"""
+    """Сохранить отчет об уборке в БД и списать расходники со склада"""
     db = SessionLocal()
     try:
+        # --- локация ---
         location = db.query(Location).filter(Location.name == data.get("location")).first()
         if not location:
             logging.error(f"Локация '{data.get('location')}' не найдена!")
             return None
 
+        # --- времена ---
         try:
             starttime = datetime.strptime(data["start_time"], "%d.%m.%Y %H:%M:%S")
             endtime = datetime.strptime(data["end_time"], "%d.%m.%Y %H:%M:%S")
@@ -35,6 +37,7 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
             starttime = datetime.now()
             endtime = datetime.now()
 
+        # --- создаём отчёт ---
         report = CleaningReport(
             user_id=data.get("user_id"),
             location_id=location.id,
@@ -52,16 +55,75 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
 
         db.add(report)
         db.commit()
+        db.refresh(report)
         report_id = report.id
 
         logging.info(f"Отчет #{report_id} сохранен в БД (Локация: {location.name})")
+
+        # --- списание расходников из склада ---
+        supplies = data.get("supplies") or []
+        if supplies:
+            logging.info(f"Списание расходников для отчёта #{report_id}: {len(supplies)} позиций")
+            for supply in supplies:
+                raw_name = supply.get("item")
+                qty = float(supply.get("qty") or 0)
+                if not raw_name or qty == 0:
+                    continue
+
+                item_name_norm = norm_item(raw_name)
+                if not item_name_norm:
+                    continue
+
+                # ищем/создаем InventoryItem
+                item = (
+                    db.query(InventoryItem)
+                    .filter(InventoryItem.name == item_name_norm)
+                    .first()
+                )
+                if not item:
+                    item = InventoryItem(
+                        name=item_name_norm,
+                        unit=supply.get("unit") or "",
+                        global_stock=0.0,
+                        min_global_stock=0.0,
+                    )
+                    db.add(item)
+                    db.flush()  # получаем item.id без отдельного коммита
+                    logging.info(f"Создан новый InventoryItem: {item_name_norm} (id={item.id})")
+
+                # списываем со склада по локации: current_stock -= qty
+                stock = (
+                    db.query(LocationStock)
+                    .filter(
+                        LocationStock.location_id == location.id,
+                        LocationStock.item_id == item.id,
+                    )
+                    .first()
+                )
+                if not stock:
+                    stock = LocationStock(
+                        location_id=location.id,
+                        item_id=item.id,
+                        current_stock=-qty,
+                        min_location_stock=0.0,
+                    )
+                    db.add(stock)
+                else:
+                    stock.current_stock = float(stock.current_stock or 0) - qty
+
+                logging.info(
+                    f"Списано {qty} единиц '{item_name_norm}' для локации '{location.name}' "
+                    f"(item_id={item.id})"
+                )
+
+            db.commit()
+
         return report_id
 
     except Exception as e:
         db.rollback()
         logging.error(f"Ошибка при сохранении отчета: {str(e)}")
         import traceback
-
         traceback.print_exc()
         return None
     finally:
@@ -226,7 +288,6 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
 
 
 # ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
-
 
 # ---- InventoryItem (общий склад) ----
 
@@ -560,3 +621,37 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
         return {}
     finally:
         db.close()
+
+
+def get_low_stock_alerts() -> List[Dict]:
+    """
+    Вернуть список алертов по складу для API/бота.
+    Каждый элемент:
+    {
+      "item_name": ...,
+      "unit": ...,
+      "global_stock": ...,
+      "min_global_stock": ...,
+      "below_global": True/False,
+      "locations": [ {location_name, current_stock, min_location_stock}, ... ]
+    }
+    """
+    data = get_inventory_dashboard_data()
+    alerts: List[Dict] = []
+    for _id, item in data.items():
+        below_global = item["below_global_min"]
+        bad_locations = [s for s in item["locations"] if s["below_min"]]
+        if not below_global and not bad_locations:
+            continue
+
+        alerts.append(
+            {
+                "item_name": item["name"],
+                "unit": item["unit"],
+                "global_stock": item["global_stock"],
+                "min_global_stock": item["min_global_stock"],
+                "below_global": below_global,
+                "locations": bad_locations,
+            }
+        )
+    return alerts
