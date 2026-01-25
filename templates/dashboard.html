@@ -19,6 +19,15 @@
            class="btn btn-sm btn-light">
           ⬇️ Экспорт отчётов (CSV)
         </a>
+
+        {% if current_role == 'admin' %}
+        <a href="{{ url_for('export_photo_report') }}"
+           class="btn btn-sm btn-outline-light"
+           style="border-color:#ffffff; color:#ffffff; background:transparent;">
+          🖼️ Выгрузка фотоотчёта (admin)
+        </a>
+        {% endif %}
+
         <div class="date-badge">
           Дата: {{ currentdate }}
         </div>

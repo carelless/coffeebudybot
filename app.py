@@ -92,6 +92,7 @@ def parse_date_str(s):
 
 # ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
 
+
 def get_current_user():
     uid = session.get("user_id")
     if not uid:
@@ -305,6 +306,7 @@ def debug_users():
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
 
+
 @app.route("/api/reports")
 @login_required
 def api_reports():
@@ -381,7 +383,7 @@ def dashboard():
             .scalar()
             or 0
         )
-        all_reportcount = db.query(func.count(CleaningReport.id)).scalar() or 0
+        all_reportcount = db.query(CleaningReport.id).count() or 0
         currentyear = datetime.now().year
 
         locationstats = []
@@ -493,6 +495,17 @@ def export_reports_csv():
         )
     finally:
         db.close()
+
+
+@app.route("/export/photo-report")
+@admin_required
+def export_photo_report():
+    """Заглушка для будущей выгрузки фотоотчёта только для админов."""
+    return Response(
+        "Экспорт фотоотчёта ещё не реализован. "
+        "Сначала нужно настроить сохранение фото в отчётах.",
+        mimetype="text/plain; charset=utf-8",
+    )
 
 
 @app.route("/export/inventory")
