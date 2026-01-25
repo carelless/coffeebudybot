@@ -23,11 +23,6 @@ from aiogram.types import (
 )
 from dotenv import load_dotenv
 
-
-
-
-
-
 print("BOT BUILD 2026-01-16 13:49")
 
 logging.basicConfig(
@@ -153,7 +148,6 @@ def calc_supply_costs(supplies_dict: Dict[str, Any]) -> Dict[str, float]:
     }
 
 
-
 async def save_photo_locally(bot: Bot, file_id: str, prefix: str, location: str) -> str:
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     safe_location = location.replace(" ", "_").replace("/", "_")
@@ -165,13 +159,17 @@ async def save_photo_locally(bot: Bot, file_id: str, prefix: str, location: str)
 
     return str(file_path)
 
+
 if os.getenv("ENABLE_FILE_LOG", "0") == "1":
     from logging.handlers import RotatingFileHandler
+
     handler = RotatingFileHandler("bot.log", maxBytes=1_000_000, backupCount=5)
     logging.getLogger().addHandler(handler)
 
+
 from aiogram.types.error_event import ErrorEvent
 from aiogram.exceptions import TelegramRetryAfter
+
 
 @router.error()
 async def global_error_handler(event: ErrorEvent):
@@ -193,6 +191,7 @@ async def global_error_handler(event: ErrorEvent):
 # Переменная bot используется только для отправки файлов и сохраняется из
 # верхнего уровня. Не обнуляем её, иначе handlers будут получать None.
 user_location: Dict[int, str] = {}
+
 
 # --- СОСТОЯНИЯ ---
 
@@ -258,6 +257,7 @@ SUPPLIES_UNITS: Dict[str, str] = {
     "Держатели двойные": "упаковки",
     "Сиропы": "бутылки",
 }
+
 
 def get_locations_keyboard() -> ReplyKeyboardMarkup:
     buttons = [
@@ -337,7 +337,6 @@ async def cmd_start(message: Message, state: FSMContext):
     )
 
 
-
 # --- ВЫБОР ЛОКАЦИИ ---
 
 
@@ -381,7 +380,12 @@ async def before_point_photo(message: Message, state: FSMContext):
         message.from_user.id, "unknown"
     )
 
-    await state.update_data(point_photo=photo_id, point_photo_path=(await save_photo_locally(bot, photo_id, "before_point", location)) if bot else None)
+    await state.update_data(
+        point_photo=photo_id,
+        point_photo_path=(
+            await save_photo_locally(bot, photo_id, "before_point", location)
+        ) if bot else None,
+    )
 
     await message.answer(
         "✅ Принял общий вид локации ДО.\nШаг 2/2. Загрузите фото ВНУТРИ кофемашины ДО обслуживания."
@@ -405,7 +409,12 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
         message.from_user.id, "unknown"
     )
 
-    await state.update_data(machine_inside_photo=photo_id, machine_inside_photo_path=(await save_photo_locally(bot, photo_id, "before_inside", location)) if bot else None)
+    await state.update_data(
+        machine_inside_photo=photo_id,
+        machine_inside_photo_path=(
+            await save_photo_locally(bot, photo_id, "before_inside", location)
+        ) if bot else None,
+    )
 
     start_service_kb = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="Начать обслуживание")]],
@@ -435,13 +444,24 @@ async def before_machine_inside_photo_wrong(message: Message):
 # --- ФОТО ПОСЛЕ: ОБЩИЙ ВИД ---
 @router.message(AfterPhotos.point, F.photo)
 async def after_point_photo(message: Message, state: FSMContext):
-    photo_id = message.photo[-1].file_id
+    # Берём это фото как основное фото отчёта (file_id / unique_id)
+    tg_photo = message.photo[-1]
+    photo_id = tg_photo.file_id
+    photo_unique_id = tg_photo.file_unique_id
+
     data = await state.get_data()
     location = data.get("location") or user_location.get(
         message.from_user.id, "unknown"
     )
 
-    await state.update_data(point_photo_after=photo_id, point_photo_after_path=(await save_photo_locally(bot, photo_id, "after_point", location)) if bot else None)
+    await state.update_data(
+        point_photo_after=photo_id,
+        point_photo_after_path=(
+            await save_photo_locally(bot, photo_id, "after_point", location)
+        ) if bot else None,
+        main_photo_file_id=photo_id,
+        main_photo_unique_id=photo_unique_id,
+    )
 
     await message.answer(
         "✅ Принял общий вид локации ПОСЛЕ.\n"
@@ -518,7 +538,6 @@ async def after_machine_inside_photo(message: Message, state: FSMContext):
     )
 
     await state.set_state(FinalReport.confirmation)
-
 
 
 @router.message(AfterPhotos.machine_inside)
@@ -658,7 +677,6 @@ async def supplies_choose_item(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.entering_quantity)
 
 
-
 @router.message(SuppliesFill.choosing_item)
 async def supplies_choose_item_wrong(message: Message):
     await message.answer("Пожалуйста, выбери расходник из списка кнопок.")
@@ -697,8 +715,6 @@ async def supplies_enter_quantity(message: Message, state: FSMContext):
         reply_markup=get_confirm_cancel_keyboard(),
     )
     await state.set_state(SuppliesFill.confirm_quantity)
-
-
 
 
 def get_confirm_cancel_keyboard() -> ReplyKeyboardMarkup:
@@ -745,6 +761,7 @@ async def cancel_quantity(message: Message, state: FSMContext):
 
 # --- РАСХОДНИКИ: РЕШЕНИЕ — ЕЩЁ ИЛИ ЗАВЕРШИТЬ ---
 
+
 @router.message(SuppliesFill.after_item, F.text == "Заполнить ещё")
 async def supplies_fill_more(message: Message, state: FSMContext):
     await message.answer(
@@ -761,7 +778,6 @@ async def supplies_back(message: Message, state: FSMContext):
         reply_markup=get_supplies_keyboard(),
     )
     await state.set_state(SuppliesFill.choosing_item)
-
 
 
 @router.message(SuppliesFill.after_item, F.text == "Завершить заполнение")
@@ -795,11 +811,9 @@ async def supplies_finish(message: Message, state: FSMContext):
     await state.set_state(AfterPhotos.point)
 
 
-
 @router.message(AfterPhotos.point)
 async def after_point_photo_wrong(message: Message):
     await message.answer("Отправьте общий вид локации ПОСЛЕ.")
-
 
 
 def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
@@ -862,6 +876,7 @@ async def save_report(callback: CallbackQuery, state: FSMContext):
         logging.exception("Ошибка в save_report", exc_info=e)
         await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
 
+
 @router.message(Command("last_report"))
 async def cmd_last_report(message: Message):
     from database import SessionLocal, CleaningReport
@@ -919,6 +934,7 @@ async def handle_rating(callback: CallbackQuery):
 
         # Сохраняем в БД
         from database import set_cleanliness_rating, SessionLocal, CleaningReport
+
         ok = set_cleanliness_rating(report_id, rating_text)
         if not ok:
             await callback.answer("Ошибка сохранения оценки", show_alert=True)
@@ -949,18 +965,16 @@ async def global_cancel(message: Message, state: FSMContext):
     await message.answer("Сессия отменена. /start", reply_markup=ReplyKeyboardRemove())
 
 
-# @router.message()
-# async def fallback(message: Message):
-#     await message.answer("Если хочешь начать заново — отправь /start.")
-
 @router.message()
 async def debug_any(message: Message):
     print(f"DEBUG ANY: {message.text} from {message.from_user.id}")
     await message.answer("DEBUG: я получил твое сообщение")
 
+
 # ===== СОХРАНЕНИЕ В БД (возвращаем report_id) =====
 async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, user_id: int):
     from database import save_cleaning_report
+
     locationtext = data.get("location") or ""
     startcleantime = data.get("start_clean_time")
     endcleantime = data.get("end_clean_time")
@@ -989,6 +1003,9 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         "machine_inside_before": data.get("machine_inside_photo"),
         "machine_inside_after": data.get("machine_inside_photo_after"),
         "cleanliness_rating": data.get("cleanliness_rating"),
+        # Основное фото отчёта из Telegram
+        "photo_file_id": data.get("main_photo_file_id"),
+        "photo_unique_id": data.get("main_photo_unique_id"),
     }
 
     report_id = save_cleaning_report(savedata)
@@ -1006,16 +1023,6 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         return None
 
 
-
-
 async def init_bot(external_bot: Bot):
     global bot
     bot = external_bot
-
-# async def main():
-#     global bot
-#     bot = Bot(
-#         token=API_TOKEN,
-#         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-#     )
-#     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

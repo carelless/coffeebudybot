@@ -14,9 +14,7 @@ from models import (
 
 logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
 
-
 # ==================== СТАРЫЕ ФУНКЦИИ (ОТЧЁТЫ / ЛОКАЦИИ) ====================
-
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
     """Сохранить отчет об уборке в БД и списать расходники со склада"""
@@ -51,6 +49,9 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
             supply_costs=data.get("supply_costs"),
             total_cost=float(data.get("total_cost") or 0.0),
             cleanliness_rating=data.get("cleanliness_rating"),
+            # новые поля для главного фото отчёта (ПОСЛЕ, общий вид)
+            photo_file_id=data.get("photo_file_id"),
+            photo_unique_id=data.get("photo_unique_id"),
         )
 
         db.add(report)
@@ -286,11 +287,9 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
     finally:
         db.close()
 
-
 # ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
 
 # ---- InventoryItem (общий склад) ----
-
 
 def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
     db = SessionLocal()
@@ -404,9 +403,7 @@ def delete_inventory_item(item_id: int) -> bool:
     finally:
         db.close()
 
-
 # ---- LocationStock (остатки по точкам) ----
-
 
 def get_location_stock(location_id: int, item_id: int) -> Optional[LocationStock]:
     """Получить остаток конкретного товара на конкретной локации"""
@@ -547,9 +544,7 @@ def adjust_location_stock(
     finally:
         db.close()
 
-
 # ---- Агрегированные выборки для дашборда / алертов ----
-
 
 def get_inventory_dashboard_data() -> Dict[str, Dict]:
     """
@@ -655,7 +650,6 @@ def get_low_stock_alerts() -> List[Dict]:
         )
     return alerts
 
-
 # ---- Пресеты категорий и позиций для склада ----
 
 PRESET_CATEGORIES: List[Dict] = [
@@ -691,7 +685,6 @@ PRESET_CATEGORIES: List[Dict] = [
         ],
     },
 ]
-
 
 def get_preset_categories() -> List[Dict]:
     """

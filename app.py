@@ -92,7 +92,6 @@ def parse_date_str(s):
 
 # ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
 
-
 def get_current_user():
     uid = session.get("user_id")
     if not uid:
@@ -306,7 +305,6 @@ def debug_users():
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
 
-
 @app.route("/api/reports")
 @login_required
 def api_reports():
@@ -325,7 +323,7 @@ def api_reports():
                 {
                     "id": r.id,
                     "location": r.location.name if r.location else None,
-                    "date": r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else None,
+                    "date": r.created_at.strftime("%d.%м.%Y %H:%M") if r.created_at else None,
                     "cost": r.total_cost,
                     "supplies_count": len(r.supplies) if r.supplies else 0,
                 }
@@ -428,7 +426,7 @@ def dashboard():
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
             start_date=start_date.strftime("%d.%m.%Y"),
-            end_date=end_date.strftime("%d.%m.%Y"),
+            end_date=end_date.strftime("%d.%м.%Y"),
             currentyear=currentyear,
             all_totalcost=round(all_totalcost, 2),
             all_reportcount=all_reportcount,
@@ -502,8 +500,9 @@ def export_reports_csv():
 def export_photo_report():
     """Заглушка для будущей выгрузки фотоотчёта только для админов."""
     return Response(
-        "Экспорт фотоотчёта ещё не реализован. "
-        "Сначала нужно настроить сохранение фото в отчётах.",
+        "Экспорт фотоотчёта пока в разработке.\n"
+        "В отчёты уже сохраняется Telegram file_id основного фото, "
+        "но сам ZIP-экспорт ещё не реализован.",
         mimetype="text/plain; charset=utf-8",
     )
 

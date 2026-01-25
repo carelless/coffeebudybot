@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, 
 from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 import os
 
+
 # ============ НАСТРОЙКА БД (SQLite) ============
 Base = declarative_base()
 
@@ -20,6 +21,7 @@ if not DATABASE_URL:
 
 engine = create_engine(DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
 
 # ============ МОДЕЛИ ============
 
@@ -80,6 +82,10 @@ class CleaningReport(Base):
     point_photo_after = Column(String(255), nullable=True)
     machine_inside_before = Column(String(255), nullable=True)
     machine_inside_after = Column(String(255), nullable=True)
+
+    # Основное фото отчёта из Telegram (file_id / unique_id)
+    photo_file_id = Column(String(255), nullable=True)
+    photo_unique_id = Column(String(255), nullable=True)
 
     # Расходы
     supplies = Column(JSON, nullable=True)
