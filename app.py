@@ -41,7 +41,6 @@ from aiogram.enums import ParseMode
 
 from bot import dp, init_bot
 
-
 app = Flask(__name__)
 
 # секретный ключ для сессий (лучше вынести в переменную окружения)
@@ -161,25 +160,30 @@ def verify_telegram_auth(data: dict, bot_token: str) -> bool:
 
 @app.route("/auth/telegram", methods=["GET", "POST"])
 def telegram_auth():
-    # данные от виджета приходят в query string
+    print(">>> /auth/telegram called")
+    print(">>> args:", dict(request.args))
+    print(">>> form:", dict(request.form))
+
     data = dict(request.args)
     if not data:
         data = dict(request.form)
 
     if not data:
+        print(">>> telegram_auth: no data")
         abort(400)
 
     if not verify_telegram_auth(data, API_TOKEN):
+        print(">>> telegram_auth: invalid hash")
         abort(403)
 
     telegram_id = data.get("id")
     username = data.get("username") or data.get("first_name") or f"user_{telegram_id}"
+    print(">>> telegram_auth: ok, telegram_id=", telegram_id, "username=", username)
 
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.username == username).first()
         if not user:
-            # создаём пользователя по Telegram, роль по умолчанию worker
             user = User(
                 username=username,
                 password="",
@@ -188,11 +192,15 @@ def telegram_auth():
             db.add(user)
             db.commit()
             db.refresh(user)
+            print(">>> telegram_auth: created user id=", user.id)
+        else:
+            print(">>> telegram_auth: existing user id=", user.id)
 
         session["user_id"] = user.id
         session["role"] = user.role
 
         next_url = request.args.get("next") or url_for("dashboard")
+        print(">>> telegram_auth: redirect to", next_url)
         return redirect(next_url)
     finally:
         db.close()
@@ -226,6 +234,22 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+
+@app.route("/debug_users")
+def debug_users():
+    db = SessionLocal()
+    try:
+        users = db.query(User).all()
+        if not users:
+            return "no users"
+        lines = [
+            f"id={u.id}, username={u.username}, role={u.role}"
+            for u in users
+        ]
+        return "<br>".join(lines)
+    finally:
+        db.close()
 
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
@@ -332,7 +356,6 @@ def dashboard():
             loc_id = r.location.id
             recentreports_by_location.setdefault(loc_id, []).append(r)
 
-        # алерты по складу для метрики
         inventory_data = get_inventory_dashboard_data()
         alert_items_count = 0
         for _id, item in inventory_data.items():
@@ -352,7 +375,7 @@ def dashboard():
             totalcost=round(period_totalcost, 2),
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
-            start_date=start_date.strftime("%d.%м.%Y"),
+            start_date=start_date.strftime("%d.%m.%Y"),
             end_date=end_date.strftime("%d.%м.%Y"),
             currentyear=currentyear,
             all_totalcost=round(all_totalcost, 2),
