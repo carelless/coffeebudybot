@@ -31,15 +31,16 @@
     <h3 style="font-size:16px; margin-bottom:8px;">⚠ Алерты по остаткам</h3>
     {% set low_items = [] %}
     {% for item_id, item in inventory_data.items() %}
-      {% if item.below_global_min %}
-        {% set _ = low_items.append(item) %}
-      {% else %}
+      {% set is_low = item.below_global_min %}
+      {% if not is_low %}
         {% for s in item.locations %}
           {% if s.below_min %}
-            {% set _ = low_items.append(item) %}
-            {% break %}
+            {% set is_low = True %}
           {% endif %}
         {% endfor %}
+      {% endif %}
+      {% if is_low %}
+        {% set _ = low_items.append(item) %}
       {% endif %}
     {% endfor %}
 
