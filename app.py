@@ -35,7 +35,10 @@ bot = Bot(
 
 WEBHOOK_URL = "https://coffeebudybot.onrender.com/webhook"
 
-# флаг и ленивый init бота/роутеров
+# один общий event loop на процесс
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+
 _bot_inited = False
 
 
@@ -47,7 +50,7 @@ def ensure_bot_inited():
     global _bot_inited
     if not _bot_inited:
         print(">>> init_bot() start")
-        asyncio.run(_init_bot_async())
+        loop.run_until_complete(_init_bot_async())
         _bot_inited = True
         print(">>> init_bot() done")
 
@@ -193,8 +196,8 @@ def telegram_webhook():
     if not data:
         return "no data", 400
 
-    # aiogram 3: кормим raw update
-    asyncio.run(dp.feed_raw_update(bot, data))
+    # используем один и тот же loop для всех апдейтов
+    loop.run_until_complete(dp.feed_raw_update(bot, data))
 
     return "ok", 200
 
