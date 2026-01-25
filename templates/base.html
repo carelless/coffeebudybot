@@ -24,7 +24,13 @@
            class="{% if active_page == 'inventory' %}active{% endif %}">
             📦 Склад
         </a>
+
+        <!-- DEBUG-блок -->
+        <div style="color: red; font-size: 12px; margin-top: 10px;">
+            DEBUG: current_user = {{ current_user }}, role = {{ current_role }}
+        </div>
     </div>
+
     <div class="content">
 
         <!-- Верхняя панель с пользователем и выходом -->
