@@ -186,6 +186,7 @@ def dashboard():
             all_reportcount=all_reportcount,
             locationstats=locationstats,
             monthlybylocation=monthlybylocation,
+            active_page="dashboard",
         )
     finally:
         db.close()
@@ -258,6 +259,7 @@ def inventory():
         "inventory.html",
         inventory_data=inventory_data,
         locations=locations,
+        active_page="inventory",
     )
 
 
