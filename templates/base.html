@@ -24,11 +24,6 @@
            class="{% if active_page == 'inventory' %}active{% endif %}">
             📦 Склад
         </a>
-
-        <!-- DEBUG-блок -->
-        <div style="color: red; font-size: 12px; margin-top: 10px;">
-            DEBUG: current_user = {{ current_user }}, role = {{ current_role }}
-        </div>
     </div>
 
     <div class="content">
@@ -36,10 +31,10 @@
         <!-- Верхняя панель с пользователем и выходом -->
         <div class="d-flex justify-content-end align-items-center mb-3">
             {% if current_user %}
-                <span class="me-2">
+                <span class="me-2 text-white">
                     {{ current_user.username }} ({{ current_role }})
                 </span>
-                <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary">
+                <a href="{{ url_for('logout') }}" class="btn btn-sm btn-light">
                     Выйти
                 </a>
             {% endif %}

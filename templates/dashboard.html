@@ -16,7 +16,7 @@
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
         <a href="{{ url_for('export_reports_csv', start=start_date, end=end_date) }}"
-           style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 12px; font-size:13px; text-decoration:none; cursor:pointer;">
+           class="btn btn-sm btn-light">
           ⬇️ Экспорт отчётов (CSV)
         </a>
         <div class="date-badge">
@@ -164,7 +164,10 @@
           <thead>
             <tr>
               <th>Ингредиент</th>
-              {% set month_names = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] %}
+              {% set month_names = [
+                "Январь","Февраль","Март","Апрель","Май","Июнь",
+                "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"
+              ] %}
               {% for month in range(1, 13) %}
               <th>{{ month_names[month-1] }}</th>
               {% endfor %}
