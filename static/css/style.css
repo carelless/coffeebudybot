@@ -1,0 +1,355 @@
+/* Базовые стили, ранее были в <style> в base.html */
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #2b1a14;
+    /* путь от static/css/style.css к static/img/coffee-bg.png */
+    background-image: url("../img/coffee-bg.png");
+    background-repeat: repeat;
+    background-size: 260px 260px;
+    background-attachment: fixed;
+    color: #2b2118;
+}
+
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 220px;
+    background: rgba(0, 0, 0, 0.55);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 16px 12px;
+    color: #f8f9fa;
+}
+
+.sidebar h5 {
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.sidebar a {
+    display: block;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #f1f3f5;
+    font-size: 14px;
+}
+
+.sidebar a:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.sidebar a.active {
+    background: #ffeeda;
+    color: #3b2a1b;
+    font-weight: 600;
+}
+
+.content {
+    flex: 1;
+    padding: 20px 20px 40px 20px;
+}
+
+/* общие цвета/классы, которые использует дашборд */
+.header-subtitle,
+.metric-hint,
+.stat-label,
+.no-data {
+    color: #7a6351;
+}
+
+.container-dashboard {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.header-card {
+    background: #fdf6ee;
+    border-radius: 16px;
+    padding: 20px 24px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+}
+
+.header-title {
+    font-size: 26px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-subtitle {
+    margin-top: 4px;
+    font-size: 14px;
+}
+
+.date-badge {
+    padding: 6px 14px;
+    background: #f3f4ff;
+    border-radius: 999px;
+    font-size: 13px;
+    color: #4e54c8;
+    border: 1px solid #dadcff;
+}
+
+.tabs {
+    margin-top: 16px;
+    background: #fdf6ee;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.16);
+    padding: 8px 8px 0 8px;
+}
+
+.tab-link {
+    border: none;
+    background: transparent;
+    padding: 10px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #5b4a3a;
+}
+
+.tab-link:hover {
+    background: #f5f5ff;
+}
+
+.tab-link.active {
+    background: #ffeeda;
+    border: 1px solid #f0c7a3;
+    color: #3b2a1b;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+}
+
+.tab-content {
+    background: #fdf6ee;
+    border-radius: 18px;
+    padding: 20px 24px 24px 24px;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.30);
+    display: none;
+    margin-top: 12px;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.metric-card {
+    background: linear-gradient(135deg, #6b4028, #d9a15a);
+    border-radius: 16px;
+    padding: 16px 16px 14px 16px;
+    color: #fff;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.22);
+    position: relative;
+    overflow: hidden;
+}
+
+.metric-label {
+    font-size: 13px;
+    opacity: 0.9;
+    margin-bottom: 6px;
+}
+
+.metric-value {
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.metric-hint {
+    font-size: 11px;
+    opacity: 0.8;
+    margin-top: 8px;
+}
+
+.metric-badge {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    padding: 1px 6px;
+    font-size: 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.25);
+}
+
+.table-wrapper {
+    background: #fffaf3;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #f0d4ae;
+    width: 100%;
+    overflow-x: auto;
+}
+
+table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+table.data-table thead {
+    background: #6b5bff;
+    color: #fff;
+}
+
+table.data-table thead th {
+    padding: 10px 10px;
+    font-weight: 500;
+    border-bottom: 1px solid #4348b0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+table.data-table tbody tr:nth-child(even) {
+    background: #f9f0e4;
+}
+
+table.data-table tbody tr:hover {
+    background: #f3e3cf;
+}
+
+table.data-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #ececff;
+}
+
+.no-data {
+    font-size: 13px;
+    margin-top: 10px;
+}
+
+.location-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.location-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.stat-card {
+    background: #f7f8ff;
+    border-radius: 12px;
+    padding: 12px 12px 10px 12px;
+    border: 1px solid #e0e2ff;
+}
+
+.stat-label {
+    font-size: 12px;
+    color: #666;
+    margin-bottom: 6px;
+}
+
+.stat-value {
+    font-size: 20px;
+    font-weight: 600;
+    color: #222;
+}
+
+.location-section h3 {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+}
+
+.location-section {
+    margin-top: 10px;
+}
+
+.tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    background: #eef0ff;
+    color: #4e54c8;
+}
+
+/* Сетки под планшет */
+@media (max-width: 960px) {
+    .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0,1fr));
+    }
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0,1fr));
+    }
+}
+
+/* Сетки под телефон */
+@media (max-width: 720px) {
+    .metrics-grid,
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Дополнительная мобильная адаптация layout и таблиц */
+@media (max-width: 768px) {
+    .layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        overflow-x: auto;
+    }
+
+    .sidebar h5 {
+        margin-bottom: 0;
+        margin-right: 8px;
+        white-space: nowrap;
+    }
+
+    .sidebar a {
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+
+    .content {
+        padding: 12px 10px 24px 10px;
+    }
+
+    .header-card {
+        padding: 14px 16px;
+    }
+
+    .header-title {
+        font-size: 20px;
+    }
+
+    .header-subtitle {
+        font-size: 12px;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 4px 6px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+}
