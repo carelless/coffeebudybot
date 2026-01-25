@@ -1,12 +1,25 @@
 import os
 import asyncio
+import hmac
+import hashlib
 from datetime import datetime, timedelta
 
-from flask import Flask, render_template, jsonify, request, redirect, url_for, Response
+from flask import (
+    Flask,
+    render_template,
+    jsonify,
+    request,
+    redirect,
+    url_for,
+    Response,
+    session,
+    abort,
+)
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
+from werkzeug.security import check_password_hash
 
-from models import SessionLocal, CleaningReport, init_db
+from models import SessionLocal, CleaningReport, User, init_db
 from database import (
     get_all_locations,
     get_location_summary,
@@ -28,7 +41,11 @@ from aiogram.enums import ParseMode
 
 from bot import dp, init_bot
 
+
 app = Flask(__name__)
+
+# секретный ключ для сессий (лучше вынести в переменную окружения)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "change_me_in_env")
 
 init_db()
 
@@ -74,7 +91,148 @@ def parse_date_str(s):
     raise ValueError(f"Unknown date format: {s}")
 
 
+# ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
+
+
+def get_current_user():
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    db = SessionLocal()
+    try:
+        return db.query(User).filter(User.id == uid).first()
+    finally:
+        db.close()
+
+
+def login_required(f):
+    from functools import wraps
+
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            next_url = request.path
+            return redirect(url_for("login", next=next_url))
+        return f(*args, **kwargs)
+
+    return wrapper
+
+
+def admin_required(f):
+    from functools import wraps
+
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        user = get_current_user()
+        if not user or user.role != "admin":
+            abort(403)
+        return f(*args, **kwargs)
+
+    return wrapper
+
+
+@app.context_processor
+def inject_user():
+    """Чтобы в шаблонах был current_user и role."""
+    user = get_current_user()
+    return {
+        "current_user": user,
+        "current_role": user.role if user else None,
+    }
+
+
+def verify_telegram_auth(data: dict, bot_token: str) -> bool:
+    """
+    Проверка подписи данных от Telegram Login Widget.
+    """
+    received_hash = data.get("hash")
+    if not received_hash:
+        return False
+
+    auth_data = {k: v for k, v in data.items() if k != "hash"}
+    data_check_arr = [f"{k}={auth_data[k]}" for k in sorted(auth_data.keys())]
+    data_check_string = "\n".join(data_check_arr)
+
+    secret_key = hashlib.sha256(bot_token.encode()).digest()
+    calculated_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+
+    return calculated_hash == received_hash
+
+
+@app.route("/auth/telegram", methods=["GET", "POST"])
+def telegram_auth():
+    # данные от виджета приходят в query string
+    data = dict(request.args)
+    if not data:
+        data = dict(request.form)
+
+    if not data:
+        abort(400)
+
+    if not verify_telegram_auth(data, API_TOKEN):
+        abort(403)
+
+    telegram_id = data.get("id")
+    username = data.get("username") or data.get("first_name") or f"user_{telegram_id}"
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.username == username).first()
+        if not user:
+            # создаём пользователя по Telegram, роль по умолчанию worker
+            user = User(
+                username=username,
+                password="",
+                role="worker",
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+
+        session["user_id"] = user.id
+        session["role"] = user.role
+
+        next_url = request.args.get("next") or url_for("dashboard")
+        return redirect(next_url)
+    finally:
+        db.close()
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+
+        db = SessionLocal()
+        try:
+            user = db.query(User).filter(User.username == username).first()
+        finally:
+            db.close()
+
+        if user and user.password and check_password_hash(user.password, password):
+            session["user_id"] = user.id
+            session["role"] = user.role
+            next_url = request.args.get("next") or url_for("dashboard")
+            return redirect(next_url)
+        else:
+            error = "Неверный логин или пароль"
+
+    return render_template("login.html", error=error)
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+# ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
+
+
 @app.route("/api/reports")
+@login_required
 def api_reports():
     db = SessionLocal()
     try:
@@ -102,6 +260,7 @@ def api_reports():
 
 
 @app.route("/")
+@login_required
 def dashboard():
     db = SessionLocal()
     try:
@@ -193,8 +352,8 @@ def dashboard():
             totalcost=round(period_totalcost, 2),
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
-            start_date=start_date.strftime("%d.%m.%Y"),
-            end_date=end_date.strftime("%d.%m.%Y"),
+            start_date=start_date.strftime("%d.%м.%Y"),
+            end_date=end_date.strftime("%d.%м.%Y"),
             currentyear=currentyear,
             all_totalcost=round(all_totalcost, 2),
             all_reportcount=all_reportcount,
@@ -208,6 +367,7 @@ def dashboard():
 
 
 @app.route("/export/reports")
+@login_required
 def export_reports_csv():
     """Экспорт отчётов за период в CSV."""
     db = SessionLocal()
@@ -263,6 +423,7 @@ def export_reports_csv():
 
 
 @app.route("/export/inventory")
+@login_required
 def export_inventory_csv():
     """Экспорт текущего состояния склада в CSV."""
     inventory_data = get_inventory_dashboard_data()
@@ -292,6 +453,7 @@ def export_inventory_csv():
 
 
 @app.route("/inventory", methods=["GET", "POST"])
+@login_required
 def inventory():
     """
     Страница склада.
@@ -301,7 +463,6 @@ def inventory():
     if request.method == "POST":
         action = request.form.get("action")
 
-        # Добавить номенклатуру
         if action == "create_item":
             name = request.form.get("name") or ""
             unit = request.form.get("unit") or ""
@@ -315,7 +476,6 @@ def inventory():
             )
             return redirect(url_for("inventory"))
 
-        # Обновить номенклатуру
         if action == "update_item":
             item_id = int(request.form.get("item_id"))
             name = request.form.get("name")
@@ -331,13 +491,11 @@ def inventory():
             )
             return redirect(url_for("inventory"))
 
-        # Удалить номенклатуру
         if action == "delete_item":
             item_id = int(request.form.get("item_id"))
             delete_inventory_item(item_id)
             return redirect(url_for("inventory"))
 
-        # Установить/обновить остаток по локации
         if action == "set_location_stock":
             item_id = int(request.form.get("item_id"))
             location_id = int(request.form.get("location_id"))
@@ -351,7 +509,6 @@ def inventory():
             )
             return redirect(url_for("inventory"))
 
-    # GET: данные для отображения
     inventory_data = get_inventory_dashboard_data()
     locations = get_all_locations()
     preset_categories = get_preset_categories()
@@ -366,6 +523,7 @@ def inventory():
 
 
 @app.route("/api/low_stock")
+@login_required
 def api_low_stock():
     """API для алертов по складу (бот/интеграции)."""
     alerts = get_low_stock_alerts()
@@ -383,7 +541,6 @@ def telegram_webhook():
     if not data:
         return "no data", 400
 
-    # используем один и тот же loop для всех апдейтов
     loop.run_until_complete(dp.feed_raw_update(bot, data))
 
     return "ok", 200

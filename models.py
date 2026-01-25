@@ -3,7 +3,6 @@ from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, 
 from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 import os
 
-
 # ============ НАСТРОЙКА БД (SQLite) ============
 Base = declarative_base()
 
@@ -22,20 +21,21 @@ if not DATABASE_URL:
 engine = create_engine(DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-
 # ============ МОДЕЛИ ============
 
 
 class User(Base):
-    """Пользователь (опционально)"""
+    """Пользователь (веб/телеграм)"""
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
-    password = Column(String)  # Здесь будет храниться хешированный пароль
+    password = Column(String)  # хешированный пароль (может быть пустым для Telegram-логина)
+    role = Column(String(20), default="worker")  # 'admin' или 'worker'
+    telegram_id = Column(String(50), unique=True, nullable=True)  # опционально
 
     def __repr__(self):
-        return f"<User {self.username}>"
+        return f"<User {self.username} ({self.role})>"
 
 
 class Location(Base):
@@ -53,7 +53,6 @@ class Location(Base):
         cascade="all, delete-orphan",
     )
 
-    # связи со складом по локациям
     location_stocks = relationship(
         "LocationStock",
         back_populates="location",
@@ -76,7 +75,7 @@ class CleaningReport(Base):
     start_time = Column(DateTime, nullable=True)
     end_time = Column(DateTime, nullable=True)
 
-    # Фотографии
+    # Фотографии (сюда будем писать пути к файлам или идентификаторы)
     point_photo_before = Column(String(255), nullable=True)
     point_photo_after = Column(String(255), nullable=True)
     machine_inside_before = Column(String(255), nullable=True)
@@ -117,14 +116,12 @@ class InventoryItem(Base):
     name = Column(String(100), unique=True, index=True, nullable=False)
     unit = Column(String(50), nullable=False)  # граммы, упаковки, бутылки и т.п.
 
-    # Минимальный общий остаток на СКЛАДЕ (не на точке),
-    # при котором нужно бить тревогу
+    # Минимальный общий остаток на складе
     min_global_stock = Column(Float, default=0.0)
 
-    # Текущий общий остаток на складе (в тех же единицах, что unit)
+    # Текущий общий остаток на складе
     global_stock = Column(Float, default=0.0)
 
-    # связи с остатками по локациям
     location_stocks = relationship(
         "LocationStock",
         back_populates="item",
@@ -146,10 +143,7 @@ class LocationStock(Base):
     location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
     item_id = Column(Integer, ForeignKey("inventory_items.id"), index=True, nullable=False)
 
-    # Текущий остаток на локации (в тех же единицах, что unit у InventoryItem)
     current_stock = Column(Float, default=0.0)
-
-    # Минимальный остаток на ЭТОЙ локации, ниже которого нужен алерт
     min_location_stock = Column(Float, default=0.0)
 
     location = relationship("Location", back_populates="location_stocks")
