@@ -195,13 +195,6 @@ def telegram_webhook():
     return {"ok": True}, 200
 
 
-@app.before_first_request
-def setup_webhook():
-    async def _set():
-        await bot.set_webhook(WEBHOOK_URL)
-        print("WEBHOOK SET TO", WEBHOOK_URL)
-    asyncio.get_event_loop().create_task(_set())
-
 if __name__ == "__main__":
     # Локальный запуск (на Render будет gunicorn app:app)
     app.run(host="0.0.0.0", port=5000, debug=True)
