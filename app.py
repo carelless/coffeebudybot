@@ -19,7 +19,7 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 from werkzeug.security import check_password_hash
 
-from models import SessionLocal, CleaningReport, User, init_db
+from models import SessionLocal, CleaningReport, User, Location, init_db
 from database import (
     get_all_locations,
     get_location_summary,
@@ -33,6 +33,10 @@ from database import (
     delete_inventory_item,
     get_low_stock_alerts,
     get_preset_categories,
+    # финансы:
+    create_or_update_daily_sales,
+    create_or_update_monthly_fixed_costs,
+    get_monthly_finance_summary,
 )
 
 from aiogram import Bot
@@ -328,6 +332,7 @@ def debug_users():
 
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
+
 
 @app.route("/api/reports")
 @login_required
@@ -647,6 +652,111 @@ def api_low_stock():
     """API для алертов по складу (бот/интеграции)."""
     alerts = get_low_stock_alerts()
     return jsonify(alerts)
+
+
+# ==================== ФИНАНСОВЫЙ МОДУЛЬ ====================
+
+
+@app.route("/finance", methods=["GET", "POST"])
+@admin_required
+def finance():
+    """
+    Страница финансов:
+    - ввод дневной выручки (DailySales)
+    - ввод фиксированных расходов за месяц (MonthlyFixedCosts)
+    - сводка по прибыли за выбранный месяц и локацию
+    """
+    locations = get_all_locations()
+    now = datetime.now()
+
+    # параметры периода
+    year = int(request.args.get("year", now.year))
+    month = int(request.args.get("month", now.month))
+    location_id = request.args.get("location_id")
+    if location_id:
+        location_id = int(location_id)
+    elif locations:
+        location_id = locations[0].id
+    else:
+        location_id = None
+
+    message = None
+    error = None
+
+    if request.method == "POST" and location_id:
+        action = request.form.get("action")
+
+        # Ввод/обновление дневной выручки
+        if action == "save_daily_sales":
+            date_str = request.form.get("date")  # формат: YYYY-MM-DD
+            revenue_total = float(request.form.get("revenue_total") or 0)
+            revenue_cash = float(request.form.get("revenue_cash") or 0)
+            revenue_card = float(request.form.get("revenue_card") or 0)
+            checks_count = int(request.form.get("checks_count") or 0)
+
+            try:
+                date_obj = datetime.strptime(date_str, "%Y-%m-%d")
+                ok = create_or_update_daily_sales(
+                    location_id=location_id,
+                    date=date_obj,
+                    revenue_total=revenue_total,
+                    revenue_cash=revenue_cash,
+                    revenue_card=revenue_card,
+                    checks_count=checks_count,
+                )
+                if ok:
+                    message = "Дневная выручка сохранена"
+                else:
+                    error = "Ошибка при сохранении дневной выручки"
+            except Exception as e:
+                error = f"Неверный формат даты: {e}"
+
+        # Ввод/обновление фиксированных расходов за месяц
+        if action == "save_monthly_costs":
+            rent = float(request.form.get("rent") or 0)
+            payroll = float(request.form.get("payroll") or 0)
+            logistics = float(request.form.get("logistics") or 0)
+            sbp_commission = float(request.form.get("sbp_commission") or 0)
+            terminal_commission = float(request.form.get("terminal_commission") or 0)
+            taxes = float(request.form.get("taxes") or 0)
+            other = float(request.form.get("other") or 0)
+
+            ok = create_or_update_monthly_fixed_costs(
+                location_id=location_id,
+                year=year,
+                month=month,
+                rent=rent,
+                payroll=payroll,
+                logistics=logistics,
+                sbp_commission=sbp_commission,
+                terminal_commission=terminal_commission,
+                taxes=taxes,
+                other=other,
+            )
+            if ok:
+                message = "Постоянные расходы за месяц сохранены"
+            else:
+                error = "Ошибка при сохранении постоянных расходов"
+
+    finance_summary = None
+    if location_id:
+        finance_summary = get_monthly_finance_summary(location_id, year, month)
+
+    return render_template(
+        "finance.html",
+        locations=locations,
+        current_location_id=location_id,
+        year=year,
+        month=month,
+        finance=finance_summary,
+        message=message,
+        error=error,
+        active_page="finance",
+        currentdate=datetime.now().strftime("%d.%m.%Y"),
+    )
+
+
+# ==================== TELEGRAM WEBHOOK ====================
 
 
 @app.route("/webhook", methods=["POST"])

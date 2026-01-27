@@ -61,8 +61,65 @@ class Location(Base):
         cascade="all, delete-orphan",
     )
 
+    # DailySales и MonthlyFixedCosts будут линковаться через backref
+
     def __repr__(self):
         return f"<Location: {self.name}>"
+
+
+class DailySales(Base):
+    """
+    Ежедневная выручка по локации (данные с Vendista, пока ввод вручную).
+    """
+    __tablename__ = "daily_sales"
+
+    id = Column(Integer, primary_key=True, index=True)
+    location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
+
+    date = Column(DateTime, nullable=False)  # дата смены/дня
+
+    revenue_total = Column(Float, default=0.0)      # общая выручка
+    revenue_cash = Column(Float, default=0.0)       # наличные
+    revenue_card = Column(Float, default=0.0)       # безнал/эквайринг
+    checks_count = Column(Integer, default=0)       # количество чеков (опционально)
+
+    created_at = Column(DateTime, default=datetime.now)
+
+    location = relationship("Location", backref="daily_sales")
+
+    def __repr__(self):
+        return f"<DailySales loc={self.location_id} date={self.date.date()} total={self.revenue_total}>"
+
+
+class MonthlyFixedCosts(Base):
+    """
+    Ежемесячные постоянные расходы по локации.
+    Все суммы за месяц в рублях.
+    """
+    __tablename__ = "monthly_fixed_costs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
+
+    year = Column(Integer, nullable=False)
+    month = Column(Integer, nullable=False)  # 1-12
+
+    # Постоянные расходы
+    rent = Column(Float, default=0.0)                  # Аренда
+    payroll = Column(Float, default=0.0)               # ФОТ
+    logistics = Column(Float, default=0.0)             # Логистика
+    sbp_commission = Column(Float, default=0.0)        # Комиссия Сбер
+    terminal_commission = Column(Float, default=0.0)   # Комиссия терминал
+    taxes = Column(Float, default=0.0)                 # Налоги
+    other = Column(Float, default=0.0)                 # Прочие
+
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    location = relationship("Location", backref="monthly_fixed_costs")
+
+    def __repr__(self):
+        return f"<MonthlyFixedCosts loc={self.location_id} {self.year}-{self.month}>"
 
 
 class CleaningReport(Base):

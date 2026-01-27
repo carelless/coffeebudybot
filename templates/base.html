@@ -28,6 +28,10 @@
            class="{% if active_page == 'inventory' %}active{% endif %}">
             📦 Inventory
         </a>
+        <a href="{{ url_for('finance') }}"
+           class="{% if active_page == 'finance' %}active{% endif %}">
+            💰 Finance
+        </a>
     </div>
 
     <div class="content">

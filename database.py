@@ -10,11 +10,15 @@ from models import (
     Location,
     InventoryItem,
     LocationStock,
+    DailySales,
+    MonthlyFixedCosts,
 )
 
 logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
 
+
 # ==================== СТАРЫЕ ФУНКЦИИ (ОТЧЁТЫ / ЛОКАЦИИ) ====================
+
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
     """Сохранить отчет об уборке в БД и списать расходники со склада"""
@@ -287,9 +291,264 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
     finally:
         db.close()
 
+
+# ==================== НОВЫЕ ФУНКЦИИ (ФИНАНСЫ) ====================
+
+
+def create_or_update_daily_sales(
+    location_id: int,
+    date: datetime,
+    revenue_total: float,
+    revenue_cash: float = 0.0,
+    revenue_card: float = 0.0,
+    checks_count: int = 0,
+) -> bool:
+    """
+    Создать или обновить запись дневной выручки для локации и даты.
+    Удобно для ручного ввода из ЛК Vendista.
+    """
+    db = SessionLocal()
+    try:
+        # нормализуем дату до начала дня
+        day_start = datetime(date.year, date.month, date.day)
+
+        sales = (
+            db.query(DailySales)
+            .filter(
+                DailySales.location_id == location_id,
+                DailySales.date == day_start,
+            )
+            .first()
+        )
+
+        if not sales:
+            sales = DailySales(
+                location_id=location_id,
+                date=day_start,
+                revenue_total=float(revenue_total),
+                revenue_cash=float(revenue_cash),
+                revenue_card=float(revenue_card),
+                checks_count=int(checks_count),
+            )
+            db.add(sales)
+        else:
+            sales.revenue_total = float(revenue_total)
+            sales.revenue_cash = float(revenue_cash)
+            sales.revenue_card = float(revenue_card)
+            sales.checks_count = int(checks_count)
+
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка create_or_update_daily_sales: {e}")
+        return False
+    finally:
+        db.close()
+
+
+def get_monthly_revenue(location_id: int, year: int, month: int) -> float:
+    """
+    Суммарная выручка за месяц по локации.
+    """
+    db = SessionLocal()
+    try:
+        month_start = datetime(year, month, 1)
+        if month == 12:
+            month_end = datetime(year + 1, 1, 1)
+        else:
+            month_end = datetime(year, month + 1, 1)
+
+        total = (
+            db.query(DailySales)
+            .filter(
+                DailySales.location_id == location_id,
+                DailySales.date >= month_start,
+                DailySales.date < month_end,
+            )
+            .with_entities(DailySales.revenue_total)
+            .all()
+        )
+
+        return float(sum(row[0] or 0 for row in total))
+    except Exception as e:
+        print(f"❌ Ошибка get_monthly_revenue: {e}")
+        return 0.0
+    finally:
+        db.close()
+
+
+def create_or_update_monthly_fixed_costs(
+    location_id: int,
+    year: int,
+    month: int,
+    rent: float = 0.0,
+    payroll: float = 0.0,
+    logistics: float = 0.0,
+    sbp_commission: float = 0.0,
+    terminal_commission: float = 0.0,
+    taxes: float = 0.0,
+    other: float = 0.0,
+) -> bool:
+    """
+    Создать или обновить постоянные расходы за месяц по локации.
+    """
+    db = SessionLocal()
+    try:
+        costs = (
+            db.query(MonthlyFixedCosts)
+            .filter(
+                MonthlyFixedCosts.location_id == location_id,
+                MonthlyFixedCosts.year == year,
+                MonthlyFixedCosts.month == month,
+            )
+            .first()
+        )
+
+        if not costs:
+            costs = MonthlyFixedCosts(
+                location_id=location_id,
+                year=year,
+                month=month,
+            )
+            db.add(costs)
+
+        costs.rent = float(rent)
+        costs.payroll = float(payroll)
+        costs.logistics = float(logistics)
+        costs.sbp_commission = float(sbp_commission)
+        costs.terminal_commission = float(terminal_commission)
+        costs.taxes = float(taxes)
+        costs.other = float(other)
+
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Ошибка create_or_update_monthly_fixed_costs: {e}")
+        return False
+    finally:
+        db.close()
+
+
+def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str, float]:
+    """
+    Получить словарь с постоянными расходами за месяц по локации.
+    """
+    db = SessionLocal()
+    try:
+        costs = (
+            db.query(MonthlyFixedCosts)
+            .filter(
+                MonthlyFixedCosts.location_id == location_id,
+                MonthlyFixedCosts.year == year,
+                MonthlyFixedCosts.month == month,
+            )
+            .first()
+        )
+        if not costs:
+            return {
+                "rent": 0.0,
+                "payroll": 0.0,
+                "logistics": 0.0,
+                "sbp_commission": 0.0,
+                "terminal_commission": 0.0,
+                "taxes": 0.0,
+                "other": 0.0,
+            }
+
+        return {
+            "rent": float(costs.rent or 0.0),
+            "payroll": float(costs.payroll or 0.0),
+            "logistics": float(costs.logistics or 0.0),
+            "sbp_commission": float(costs.sbp_commission or 0.0),
+            "terminal_commission": float(costs.terminal_commission or 0.0),
+            "taxes": float(costs.taxes or 0.0),
+            "other": float(costs.other or 0.0),
+        }
+    except Exception as e:
+        print(f"❌ Ошибка get_monthly_fixed_costs: {e}")
+        return {
+            "rent": 0.0,
+            "payroll": 0.0,
+            "logistics": 0.0,
+            "sbp_commission": 0.0,
+            "terminal_commission": 0.0,
+            "taxes": 0.0,
+            "other": 0.0,
+        }
+    finally:
+        db.close()
+
+
+def get_monthly_cogs(location_id: int, year: int, month: int) -> float:
+    """
+    Посчитать суммарную себестоимость (COGS) по отчетам CleaningReport за месяц по локации.
+    Использует поле total_cost.
+    """
+    db = SessionLocal()
+    try:
+        month_start = datetime(year, month, 1)
+        if month == 12:
+            month_end = datetime(year + 1, 1, 1)
+        else:
+            month_end = datetime(year, month + 1, 1)
+
+        reports = (
+            db.query(CleaningReport)
+            .filter(
+                CleaningReport.location_id == location_id,
+                CleaningReport.created_at >= month_start,
+                CleaningReport.created_at < month_end,
+            )
+            .with_entities(CleaningReport.total_cost)
+            .all()
+        )
+
+        return float(sum(r[0] or 0.0 for r in reports))
+    except Exception as e:
+        print(f"❌ Ошибка get_monthly_cogs: {e}")
+        return 0.0
+    finally:
+        db.close()
+
+
+def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict:
+    """
+    Комплексная сводка по локации за месяц:
+    - выручка
+    - себестоимость (COGS)
+    - валовая прибыль
+    - постоянные расходы (по категориям и суммарно)
+    - чистая прибыль
+    """
+    revenue = get_monthly_revenue(location_id, year, month)
+    cogs = get_monthly_cogs(location_id, year, month)
+    gross_profit = revenue - cogs
+
+    fixed = get_monthly_fixed_costs(location_id, year, month)
+    fixed_total = sum(fixed.values())
+
+    net_profit = gross_profit - fixed_total
+
+    return {
+        "location_id": location_id,
+        "year": year,
+        "month": month,
+        "revenue": round(revenue, 2),
+        "cogs": round(cogs, 2),
+        "gross_profit": round(gross_profit, 2),
+        "fixed_costs": {k: round(v, 2) for k, v in fixed.items()},
+        "fixed_total": round(fixed_total, 2),
+        "net_profit": round(net_profit, 2),
+    }
+
+
 # ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
 
+
 # ---- InventoryItem (общий склад) ----
+
 
 def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
     db = SessionLocal()
@@ -403,7 +662,9 @@ def delete_inventory_item(item_id: int) -> bool:
     finally:
         db.close()
 
+
 # ---- LocationStock (остатки по точкам) ----
+
 
 def get_location_stock(location_id: int, item_id: int) -> Optional[LocationStock]:
     """Получить остаток конкретного товара на конкретной локации"""
@@ -544,7 +805,9 @@ def adjust_location_stock(
     finally:
         db.close()
 
+
 # ---- Агрегированные выборки для дашборда / алертов ----
+
 
 def get_inventory_dashboard_data() -> Dict[str, Dict]:
     """
@@ -650,7 +913,9 @@ def get_low_stock_alerts() -> List[Dict]:
         )
     return alerts
 
+
 # ---- Пресеты категорий и позиций для склада ----
+
 
 PRESET_CATEGORIES: List[Dict] = [
     {
@@ -685,6 +950,7 @@ PRESET_CATEGORIES: List[Dict] = [
         ],
     },
 ]
+
 
 def get_preset_categories() -> List[Dict]:
     """
