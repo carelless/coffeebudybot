@@ -1,9 +1,8 @@
-/* Базовые стили, ранее были в <style> в base.html */
+/* Базовые стили */
 body {
     margin: 0;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background-color: #2b1a14;
-    /* путь от static/css/style.css к static/img/coffee-bg.png */
     background-image: url("../img/coffee-bg.png");
     background-repeat: repeat;
     background-size: 260px 260px;
@@ -16,6 +15,8 @@ body {
     min-height: 100vh;
 }
 
+/* SIDEBAR */
+
 .sidebar {
     width: 220px;
     background: rgba(0, 0, 0, 0.55);
@@ -26,7 +27,17 @@ body {
 
 .sidebar h5 {
     font-size: 16px;
-    margin-bottom: 12px;
+    margin-bottom: 2px;
+}
+
+.sidebar-subtitle {
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+.sidebar-header {
+    margin-bottom: 14px;
+    color: #ffffff;
 }
 
 .sidebar a {
@@ -49,12 +60,24 @@ body {
     font-weight: 600;
 }
 
+/* CONTENT LAYOUT */
+
 .content {
     flex: 1;
     padding: 20px 20px 40px 20px;
 }
 
-/* общие цвета/классы, которые использует дашборд */
+.top-bar {
+    padding-top: 8px;
+}
+
+.top-bar-user {
+    color: #ffffff;
+    font-size: 14px;
+}
+
+/* Общие цвета/классы, которые использует дашборд */
+
 .header-subtitle,
 .metric-hint,
 .stat-label,
@@ -87,6 +110,51 @@ body {
     font-size: 14px;
 }
 
+/* Верхние кнопки и дата */
+
+.top-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+/* Общий вид кнопок в шапке */
+.btn-top {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.btn-top .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-top .btn-text {
+    line-height: 1;
+}
+
+/* Левая кнопка: Export reports (CSV) — тот же стиль, что и у правой */
+.btn-top.btn-light {
+    background-color: #70432a;   /* тёплый коричневый */
+    color: #ffffff;
+    border: 1px solid #5a3522;
+}
+
+/* Правая кнопка: Photo export (admin) — тот же стиль */
+.btn-top.btn-top-secondary {
+    background-color: #70432a;
+    color: #ffffff;
+    border: 1px solid #5a3522;
+}
+
 .date-badge {
     padding: 6px 14px;
     background: #f3f4ff;
@@ -95,6 +163,8 @@ body {
     color: #4e54c8;
     border: 1px solid #dadcff;
 }
+
+/* Tabs */
 
 .tabs {
     margin-top: 16px;
@@ -138,6 +208,8 @@ body {
 .tab-content.active {
     display: block;
 }
+
+/* METRICS */
 
 .metrics-grid {
     display: grid;
@@ -184,6 +256,8 @@ body {
     border: 1px solid rgba(255,255,255,0.25);
 }
 
+/* TABLES */
+
 .table-wrapper {
     background: #fffaf3;
     border-radius: 14px;
@@ -229,6 +303,8 @@ table.data-table td {
     font-size: 13px;
     margin-top: 10px;
 }
+
+/* LOCATION BLOCKS */
 
 .location-header {
     display: flex;
@@ -286,7 +362,8 @@ table.data-table td {
     color: #4e54c8;
 }
 
-/* Сетки под планшет */
+/* RESPONSIVE */
+
 @media (max-width: 960px) {
     .metrics-grid {
         grid-template-columns: repeat(2, minmax(0,1fr));
@@ -296,7 +373,6 @@ table.data-table td {
     }
 }
 
-/* Сетки под телефон */
 @media (max-width: 720px) {
     .metrics-grid,
     .stats-grid {
@@ -305,6 +381,7 @@ table.data-table td {
 }
 
 /* Дополнительная мобильная адаптация layout и таблиц */
+
 @media (max-width: 768px) {
     .layout {
         flex-direction: column;

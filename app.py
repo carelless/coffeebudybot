@@ -92,6 +92,14 @@ def parse_date_str(s):
 
 # ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
 
+# читаем список админов из переменной окружения ADMIN_IDS
+ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
+
+
+def is_admin_telegram_id(telegram_id: int) -> bool:
+    return telegram_id in ADMIN_IDS
+
+
 def get_current_user():
     uid = session.get("user_id")
     if not uid:
@@ -177,9 +185,20 @@ def telegram_auth():
         print(">>> telegram_auth: invalid hash")
         abort(403)
 
-    telegram_id = data.get("id")
+    telegram_id_raw = data.get("id")
+    try:
+        telegram_id = int(telegram_id_raw)
+    except (TypeError, ValueError):
+        print(">>> telegram_auth: invalid telegram id", telegram_id_raw)
+        abort(400)
+
     username = data.get("username") or data.get("first_name") or f"user_{telegram_id}"
     print(">>> telegram_auth: ok, telegram_id=", telegram_id, "username=", username)
+
+    # жестко отсекаем всех, кто не входит в список админов
+    if not is_admin_telegram_id(telegram_id):
+        print(f">>> telegram_auth: access denied for non-admin {telegram_id}")
+        return render_template("access_denied.html"), 403
 
     db = SessionLocal()
     try:
@@ -188,13 +207,18 @@ def telegram_auth():
             user = User(
                 username=username,
                 password="",
-                role="worker",
+                role="admin",  # для админов явно ставим роль admin
             )
             db.add(user)
             db.commit()
             db.refresh(user)
-            print(">>> telegram_auth: created user id=", user.id)
+            print(">>> telegram_auth: created admin user id=", user.id)
         else:
+            # если админа раньше создавали как worker — поднимаем до admin
+            if user.role != "admin":
+                user.role = "admin"
+                db.commit()
+                print(">>> telegram_auth: upgraded user to admin id=", user.id)
             print(">>> telegram_auth: existing user id=", user.id)
 
         session["user_id"] = user.id
@@ -323,7 +347,7 @@ def api_reports():
                 {
                     "id": r.id,
                     "location": r.location.name if r.location else None,
-                    "date": r.created_at.strftime("%d.%м.%Y %H:%M") if r.created_at else None,
+                    "date": r.created_at.strftime("%d.%m.%Y %H:%M") if r.created_at else None,
                     "cost": r.total_cost,
                     "supplies_count": len(r.supplies) if r.supplies else 0,
                 }
@@ -334,7 +358,7 @@ def api_reports():
 
 
 @app.route("/")
-@login_required
+@admin_required
 def dashboard():
     db = SessionLocal()
     try:
@@ -426,7 +450,7 @@ def dashboard():
             reportcount=len(recentreports),
             currentdate=datetime.now().strftime("%d.%m.%Y"),
             start_date=start_date.strftime("%d.%m.%Y"),
-            end_date=end_date.strftime("%d.%м.%Y"),
+            end_date=end_date.strftime("%d.%m.%Y"),
             currentyear=currentyear,
             all_totalcost=round(all_totalcost, 2),
             all_reportcount=all_reportcount,
@@ -440,7 +464,7 @@ def dashboard():
 
 
 @app.route("/export/reports")
-@login_required
+@admin_required
 def export_reports_csv():
     """Экспорт отчётов за период в CSV."""
     db = SessionLocal()
@@ -508,7 +532,7 @@ def export_photo_report():
 
 
 @app.route("/export/inventory")
-@login_required
+@admin_required
 def export_inventory_csv():
     """Экспорт текущего состояния склада в CSV."""
     inventory_data = get_inventory_dashboard_data()
@@ -540,7 +564,7 @@ def export_inventory_csv():
 
 
 @app.route("/inventory", methods=["GET", "POST"])
-@login_required
+@admin_required
 def inventory():
     """
     Страница склада.
@@ -618,7 +642,7 @@ def inventory():
 
 
 @app.route("/api/low_stock")
-@login_required
+@admin_required
 def api_low_stock():
     """API для алертов по складу (бот/интеграции)."""
     alerts = get_low_stock_alerts()

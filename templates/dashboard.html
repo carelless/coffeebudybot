@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Дашборд{% endblock %}
+{% block title %}CoffeeBuddy Admin{% endblock %}
 
 {% block content %}
 <div class="container-dashboard">
@@ -8,23 +8,25 @@
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <div>
         <div class="header-title">
-          📊 Дашборд
+          📊 CoffeeBuddy Admin
         </div>
         <div class="header-subtitle">
           Сводка по уборкам и расходам
         </div>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
+
+      <div class="top-actions">
         <a href="{{ url_for('export_reports_csv', start=start_date, end=end_date) }}"
-           class="btn btn-sm btn-light">
-          ⬇️ Экспорт отчётов (CSV)
+           class="btn btn-sm btn-light btn-top">
+          <span class="btn-icon">📄</span>
+          <span class="btn-text">Export reports (CSV)</span>
         </a>
 
         {% if current_role == 'admin' %}
         <a href="{{ url_for('export_photo_report') }}"
-           class="btn btn-sm btn-outline-light"
-           style="border-color:#ffffff; color:#ffffff; background:transparent;">
-          🖼️ Выгрузка фотоотчёта (admin)
+           class="btn btn-sm btn-outline-light btn-top btn-top-secondary">
+          <span class="btn-icon">📷</span>
+          <span class="btn-text">Photo export (admin)</span>
         </a>
         {% endif %}
 
