@@ -1,232 +1,286 @@
 {% extends "base.html" %}
-{% block title %}Финансы · CoffeeBuddy Admin{% endblock %}
+
+{% block title %}Финансы{% endblock %}
 
 {% block content %}
-<h1>Финансы</h1>
+<div class="container-dashboard">
+  <div class="header-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div class="header-title">💰 Финансы</div>
+        <div class="header-subtitle">Выручка, COGS, комиссии, налог и прибыль по локациям</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div class="date-badge">
+          Дата: {{ currentdate if currentdate is defined else "" }}
+        </div>
+      </div>
+    </div>
 
-<form method="get" class="form-inline mb-3">
-    <label for="location_id">Локация:</label>
-    <select name="location_id" id="location_id" class="form-control mx-2">
-        {% for loc in locations %}
-            <option value="{{ loc.id }}"
-                    {% if loc.id == current_location_id %}selected{% endif %}>
+    {% if message %}
+      <div class="alert alert-success mt-3 mb-0" role="alert">
+        {{ message }}
+      </div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-danger mt-3 mb-0" role="alert">
+        {{ error }}
+      </div>
+    {% endif %}
+
+    <div class="mt-3">
+      <form method="get" action="{{ url_for('finance') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label mb-1">Локация</label>
+          <select class="form-select form-select-sm" name="location_id" required>
+            <option value="">Выбери локацию</option>
+            {% for loc in locations %}
+              <option value="{{ loc.id }}"
+                {% if selected_location_id and (loc.id|string) == (selected_location_id|string) %}selected{% endif %}>
                 {{ loc.name }}
-            </option>
-        {% endfor %}
-    </select>
-
-    <label for="year">Год:</label>
-    <input type="number" name="year" id="year" class="form-control mx-2"
-           value="{{ year }}">
-
-    <label for="month">Месяц:</label>
-    <select name="month" id="month" class="form-control mx-2">
-        {% for m in range(1, 13) %}
-            <option value="{{ m }}" {% if m == month %}selected{% endif %}>
-                {{ m }}
-            </option>
-        {% endfor %}
-    </select>
-
-    <button type="submit" class="btn btn-primary">Показать месяц</button>
-</form>
-
-{% if error %}
-<div class="alert alert-danger">{{ error }}</div>
-{% endif %}
-{% if message %}
-<div class="alert alert-success">{{ message }}</div>
-{% endif %}
-
-{% if finance %}
-<div class="row mb-4">
-    <div class="col-md-3">
-        <div class="card border-success mb-3">
-            <div class="card-header">Выручка за месяц</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ finance.revenue|round(2) }} ₽</h4>
-                <p class="card-text text-muted">
-                    По данным Vendista (DailySales)
-                </p>
-            </div>
+              </option>
+            {% endfor %}
+          </select>
         </div>
+
+        <div class="col-6 col-md-2">
+          <label class="form-label mb-1">Год</label>
+          <input type="number" class="form-control form-control-sm" name="year"
+                 value="{{ year }}" min="2020" max="2100" required>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label class="form-label mb-1">Месяц</label>
+          <select class="form-select form-select-sm" name="month" required>
+            {% for m in range(1, 13) %}
+              <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-2">
+          <button type="submit" class="btn btn-sm btn-primary w-100">Показать</button>
+        </div>
+
+        <div class="col-12 col-md-2">
+          <a href="{{ url_for('finance') }}" class="btn btn-sm btn-outline-secondary w-100">Сбросить</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if not selected_location_id %}
+    <p class="no-data" style="margin-top:14px;">
+      Выбери локацию и месяц, чтобы увидеть расчёты.
+    </p>
+  {% else %}
+
+    {% if not finance %}
+      <p class="no-data" style="margin-top:14px;">
+        Нет данных для расчёта (или ошибка получения данных). Проверь логи и настройки Vendista/интеграции.
+      </p>
+    {% else %}
+
+      <div class="metrics-grid" style="margin-top:14px;">
+        <div class="metric-card">
+          <div class="metric-label">Выручка (месяц)</div>
+          <div class="metric-value">{{ "%.2f"|format(finance.revenue_total or 0) }}</div>
+          <div class="metric-hint">Нал / безнал: {{ "%.2f"|format(finance.revenue_cash or 0) }} / {{ "%.2f"|format(finance.revenue_card or 0) }}</div>
+          <div class="metric-badge">₽</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">COGS (уборки)</div>
+          <div class="metric-value">{{ "%.2f"|format(finance.cogs or 0) }}</div>
+          <div class="metric-hint">По CleaningReport.total_cost</div>
+          <div class="metric-badge">📦</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Валовая прибыль</div>
+          <div class="metric-value">{{ "%.2f"|format(finance.gross_profit or 0) }}</div>
+          <div class="metric-hint">Выручка − COGS</div>
+          <div class="metric-badge">🧾</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Чистая прибыль (полная)</div>
+          <div class="metric-value">{{ "%.2f"|format(finance.net_profit_full or 0) }}</div>
+          <div class="metric-hint">С учётом фикс.расходов, комиссий и налога</div>
+          <div class="metric-badge">✅</div>
+        </div>
+      </div>
+
+      <div class="location-section" style="margin-top:14px;">
+        <h3>🧩 Комиссии, налог, фикс (ручной ввод)</h3>
+        <p class="metric-hint">Поля ниже сохраняются через action=save_monthly_costs (как в app.py).</p>
+
+        <div class="table-wrapper">
+          <form method="post"
+                action="{{ url_for('finance', location_id=selected_location_id, year=year, month=month) }}"
+                style="padding:12px; border-bottom:1px solid #f0d4ae;">
+            <input type="hidden" name="action" value="save_monthly_costs">
+            <input type="hidden" name="location_id" value="{{ selected_location_id }}">
+
+            <div class="row g-2">
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Аренда</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="rent"
+                       value="" placeholder="например 40000">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">ФОТ</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="payroll"
+                       value="" placeholder="например 60000">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Логистика</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="logistics"
+                       value="" placeholder="например 8000">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Прочие</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="other"
+                       value="" placeholder="например 5000">
+              </div>
+
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">СБП комиссия (manual)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="sbp_commission_manual"
+                       value="" placeholder="если нужно">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Комиссия терминал (manual)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="terminal_commission_manual"
+                       value="" placeholder="если нужно">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Vendista service (manual)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="vendista_service_manual"
+                       value="" placeholder="например 70">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label mb-1">Налог</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="taxes"
+                       value="" placeholder="если нужно">
+              </div>
+
+              <div class="col-12 col-md-3">
+                <button type="submit" class="btn btn-sm btn-primary w-100">💾 Сохранить</button>
+              </div>
+            </div>
+          </form>
+
+          <div style="padding:12px;">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Показатель</th>
+                    <th>Значение</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Выручка</td><td>{{ "%.2f"|format(finance.revenue_total or 0) }} ₽</td></tr>
+                  <tr><td>COGS</td><td>{{ "%.2f"|format(finance.cogs or 0) }} ₽</td></tr>
+                  <tr><td>Валовая прибыль</td><td>{{ "%.2f"|format(finance.gross_profit or 0) }} ₽</td></tr>
+
+                  <tr><td>Фиксы (итого)</td><td>{{ "%.2f"|format(finance.fixed_total or 0) }} ₽</td></tr>
+                  <tr><td>Комиссия СБП</td><td>{{ "%.2f"|format(finance.sbp_commission or 0) }} ₽</td></tr>
+                  <tr><td>Комиссия терминал</td><td>{{ "%.2f"|format(finance.terminal_commission or 0) }} ₽</td></tr>
+                  <tr><td>Vendista service</td><td>{{ "%.2f"|format(finance.vendista_service or 0) }} ₽</td></tr>
+                  <tr><td>Налог</td><td>{{ "%.2f"|format(finance.taxes or 0) }} ₽</td></tr>
+
+                  <tr><td>Чистая прибыль (gross − fixed)</td><td>{{ "%.2f"|format(finance.net_profit or 0) }} ₽</td></tr>
+                  <tr><td>Чистая прибыль (полная)</td><td>{{ "%.2f"|format(finance.net_profit_full or 0) }} ₽</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    {% endif %}
+
+    <div class="location-section" style="margin-top:14px;">
+      <h3>📅 Дневная выручка (ручной ввод)</h3>
+      <p class="metric-hint">
+        Сохраняется через action=save_daily_sales. Сводка ниже — это сумма DailySales за {{ daily_start }} — {{ daily_end }}.
+      </p>
+
+      {% if daily_report %}
+        <div class="metrics-grid" style="margin-top:10px;">
+          <div class="metric-card">
+            <div class="metric-label">Total (range)</div>
+            <div class="metric-value">{{ "%.2f"|format(daily_report.total or 0) }}</div>
+            <div class="metric-hint">{{ daily_start }} — {{ daily_end }}</div>
+            <div class="metric-badge">₽</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Cash</div>
+            <div class="metric-value">{{ "%.2f"|format(daily_report.cash or 0) }}</div>
+            <div class="metric-hint">Сумма за период</div>
+            <div class="metric-badge">💵</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Card</div>
+            <div class="metric-value">{{ "%.2f"|format(daily_report.card or 0) }}</div>
+            <div class="metric-hint">Сумма за период</div>
+            <div class="metric-badge">💳</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Checks</div>
+            <div class="metric-value">{{ daily_report.checks or 0 }}</div>
+            <div class="metric-hint">Сумма за период</div>
+            <div class="metric-badge">🧾</div>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="table-wrapper" style="margin-top:10px;">
+        <form method="post"
+              action="{{ url_for('finance', location_id=selected_location_id, year=year, month=month) }}"
+              style="padding:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:end;">
+          <input type="hidden" name="action" value="save_daily_sales">
+          <input type="hidden" name="location_id" value="{{ selected_location_id }}">
+
+          <div>
+            <label class="form-label mb-1">Дата</label>
+            <input type="date" name="date" value="{{ daily_start }}"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <div>
+            <label class="form-label mb-1">Total</label>
+            <input type="number" step="0.01" name="revenue_total" value="0"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <div>
+            <label class="form-label mb-1">Cash</label>
+            <input type="number" step="0.01" name="revenue_cash" value="0"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <div>
+            <label class="form-label mb-1">Card</label>
+            <input type="number" step="0.01" name="revenue_card" value="0"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <div>
+            <label class="form-label mb-1">Checks</label>
+            <input type="number" step="1" name="checks_count" value="0"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <div>
+            <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить день</button>
+          </div>
+        </form>
+      </div>
     </div>
 
-    <div class="col-md-3">
-        <div class="card border-warning mb-3">
-            <div class="card-header">Себестоимость (COGS)</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ finance.cogs|round(2) }} ₽</h4>
-                <p class="card-text text-muted">
-                    По отчётам уборки (расходники)
-                </p>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card border-info mb-3">
-            <div class="card-header">Валовая прибыль</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ finance.gross_profit|round(2) }} ₽</h4>
-                <p class="card-text text-muted">
-                    Выручка − COGS
-                </p>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card border-primary mb-3">
-            <div class="card-header">Чистая прибыль</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ finance.net_profit_full|round(2) }} ₽</h4>
-                <p class="card-text text-muted">
-                    С учётом фиксированных расходов, комиссий и налога
-                </p>
-            </div>
-        </div>
-    </div>
+  {% endif %}
 </div>
-
-<h3>Постоянные расходы за месяц</h3>
-<form method="post">
-    <input type="hidden" name="action" value="save_monthly_costs">
-    <input type="hidden" name="location_id" value="{{ current_location_id }}">
-    <input type="hidden" name="year" value="{{ year }}">
-    <input type="hidden" name="month" value="{{ month }}">
-
-    <table class="table table-sm table-bordered">
-        <thead>
-        <tr>
-            <th>Статья</th>
-            <th>Сумма, ₽</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-            <td>Аренда</td>
-            <td>
-                <input type="number" step="0.01" name="rent"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.rent }}">
-            </td>
-        </tr>
-        <tr>
-            <td>ФОТ</td>
-            <td>
-                <input type="number" step="0.01" name="payroll"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.payroll }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Логистика</td>
-            <td>
-                <input type="number" step="0.01" name="logistics"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.logistics }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Прочие расходы</td>
-            <td>
-                <input type="number" step="0.01" name="other"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.other }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Комиссия СБП (ручная)</td>
-            <td>
-                <input type="number" step="0.01" name="sbp_commission_manual"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.sbp_commission }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Комиссия эквайринга (ручная)</td>
-            <td>
-                <input type="number" step="0.01" name="terminal_commission_manual"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.terminal_commission }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Обслуживание Vendista (за локацию)</td>
-            <td>
-                <input type="number" step="0.01" name="vendista_service_manual"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.vendista_service }}">
-            </td>
-        </tr>
-        <tr>
-            <td>Налог ИП (ручной оверрайд)</td>
-            <td>
-                <input type="number" step="0.01" name="taxes"
-                       class="form-control"
-                       value="{{ finance.fixed_costs.taxes }}">
-            </td>
-        </tr>
-        </tbody>
-    </table>
-
-    <button type="submit" class="btn btn-success">Сохранить постоянные расходы</button>
-</form>
-
-<div class="mt-3">
-    <strong>Итого фиксированные расходы:</strong>
-    {{ finance.fixed_total|round(2) }} ₽
-</div>
-
-<div class="mt-2">
-    <strong>Комиссии и налог (авто):</strong>
-    {{ finance.commissions.total|round(2) }} ₽
-    (СБП {{ finance.commissions.sbp_calc|round(2) }} ₽,
-    Vendista {{ finance.commissions.vendista_commission_calc|round(2) }} ₽,
-    Налог {{ finance.commissions.tax_calc|round(2) }} ₽)
-</div>
-{% else %}
-<p>Пока нет данных по выбранной локации и месяцу.</p>
-{% endif %}
-
-<hr>
-
-<h3>Отчёт по продажам за диапазон дат</h3>
-<form method="get" class="form-inline mb-3">
-    <input type="hidden" name="location_id" value="{{ current_location_id or '' }}">
-    <label for="daily_start">С даты:</label>
-    <input type="date" name="daily_start" id="daily_start"
-           class="form-control mx-2" value="{{ daily_start or '' }}">
-
-    <label for="daily_end">По дату:</label>
-    <input type="date" name="daily_end" id="daily_end"
-           class="form-control mx-2" value="{{ daily_end or '' }}">
-
-    <button type="submit" class="btn btn-secondary">Показать отчёт</button>
-</form>
-
-{% if daily_report %}
-<table class="table table-sm table-bordered">
-    <thead>
-    <tr>
-        <th>Выручка, всего ₽</th>
-        <th>Наличные ₽</th>
-        <th>Безнал ₽</th>
-        <th>Кол-во чеков</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr>
-        <td>{{ daily_report.total|round(2) }}</td>
-        <td>{{ daily_report.cash|round(2) }}</td>
-        <td>{{ daily_report.card|round(2) }}</td>
-        <td>{{ daily_report.checks }}</td>
-    </tr>
-    </tbody>
-</table>
-{% else %}
-<p>Выберите диапазон дат и нажмите «Показать отчёт», чтобы увидеть суммарную выручку.</p>
-{% endif %}
-
 {% endblock %}

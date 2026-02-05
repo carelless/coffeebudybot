@@ -4,18 +4,18 @@ from models import init_db
 
 
 def run_flask():
-    host = "0.0.0.0"
-    port = int(os.getenv("PORT", 10000))
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("DEBUG", "0") == "1"
 
     print("INIT DB...")
     init_db()
 
-    print(f"START FLASK host={host} port={port}")
-    app.run(host=host, port=port)
+    print(f"START FLASK host={host} port={port} debug={debug}")
+    app.run(host=host, port=port, debug=debug)
 
 
 def main():
-    # только Flask
     run_flask()
 
 

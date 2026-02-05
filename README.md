@@ -1,227 +1,160 @@
-Вот полный, цельный `README.md`, который можно сразу вставить в файл.
+# Coffee Bot (Flask) + Vendista sync
 
-```markdown
-# CoffeeBuddyBot
+Админка и бот для кофе-точек (Flask), склад/отчёты/финансы.  
+Финансы автоматически подтягиваются из Vendista `/transactions` и записываются в таблицу `DailySales`.
 
-Telegram‑бот для управления обслуживанием кофейных точек с веб‑дашбордом для отчётов, склада и финансов. Проект развёртывается на вашем собственном сервере (VDS).
+## Что внутри
+- Отчёты уборки (`CleaningReport`) + списание расходников.
+- Склад (`InventoryItem`, `LocationStock`).
+- Финансы:
+  - Vendista sync -> `DailySales` (только проведённые: `result=1`, `status=1`, оплата картой).
+  - Сводка месяца `get_monthly_finance_summary()`.
 
-## Возможности
+## Требования
+- Linux server (systemd)
+- Python 3.x
+- Виртуальное окружение `venv`
 
-- Фото‑отчёты до и после обслуживания точки.
-- Учёт расходных материалов и ингредиентов по локациям.
-- Автоматический расчёт себестоимости (COGS) по расходникам.
-- Оценка чистоты администратором.
-- Веб‑дашборд с таблицами и фильтрами по датам и локациям.
-- Экспорт данных в CSV (отчёты, склад).
-- Учёт дневной выручки по точкам (наличные, безнал, количество чеков).
-- Расчёт себестоимости и маржинальности по локациям.
-- Учёт помесячных постоянных расходов (аренда, ФОТ, логистика, прочие).
-- Авторасчёт комиссий (СБП, эквайринг/Vendista) и налога ИП по фактической выручке.
-- Расчёт валовой и чистой прибыли по каждой локации.
-- Складской учёт по локациям (остатки, минимальные уровни, алерты).
-- Предустановленные категории и номенклатура расходников.
-
-## Установка на сервере (VDS)
-
-### Требования
-
-- Python 3.11+
-- Linux‑сервер (VDS)
-- Telegram Bot Token
-- Telegram Chat ID администратора
-
-### Клонирование и зависимости
-
+## Установка
 ```bash
-git clone <repository-url>
-cd coffeebudybot
-pip install -r requirements.txt
-playwright install chromium
-```
+cd /root/coffee-bot
+python3 -m venv venv
+./venv/bin/python -m pip install -U pip
+./venv/bin/python -m pip install -r requirements.txt
+Переменные окружения (systemd EnvironmentFile)
+Сервис читает переменные из файла:
+/etc/coffee-bot/env
 
-### Настройка окружения
+Формат: KEY=value (по одной переменной на строку). Не коммитить этот файл в git.
 
-Создайте файл `.env`:
+Пример /etc/coffee-bot/env:
 
-```bash
-cp .env.example .env
-```
+bash
+# Vendista
+VENDISTA_TOKEN=xxxxx
+VENDISTA_BASE_URL=https://api.vendista.ru:99
+VENDISTA_SYNC_ON_READ=1
+VENDISTA_SYNC_TTL_MINUTES=15
+VENDISTA_ITEMS_PER_PAGE=50
+VENDISTA_TIMEOUT_SEC=50
+VENDISTA_MAX_PAGES=500
 
-Минимальный набор переменных:
+# Flask
+FLASK_SECRET_KEY=xxxxx
+TG_BOT_USERNAME=coffeebudybot
+Права:
 
-```text
-API_TOKEN=your_telegram_bot_token
-ADMIN_CHAT_ID=your_admin_chat_id
-ADMIN_IDS=111111111,222222222
+bash
+chmod 600 /etc/coffee-bot/env
+systemd service
+Пример unit-файла:
+/etc/systemd/system/coffee-bot.service
 
-HOST=0.0.0.0
-PORT=5000
-DEBUG=0
-ENABLE_FILE_LOG=0
-FLASK_SECRET_KEY=some_secret_key
-```
+Важно:
 
-- `API_TOKEN` — токен Telegram‑бота.
-- `ADMIN_CHAT_ID` — чат для админ‑уведомлений.
-- `ADMIN_IDS` — список Telegram‑ID админов, разделённых запятыми.
-- `FLASK_SECRET_KEY` — секретный ключ сессий Flask.
+WorkingDirectory=/root/coffee-bot
 
-### Инициализация базы данных
+EnvironmentFile=/etc/coffee-bot/env
 
-```bash
-python models.py
-```
+ExecStart=/root/coffee-bot/venv/bin/python /root/coffee-bot/main.py
 
-Создаёт таблицы SQLite и добавляет стартовый список локаций.
+Команды:
 
-### Запуск на VDS
+bash
+systemctl daemon-reload
+systemctl restart coffee-bot.service
+journalctl -u coffee-bot.service -n 200 --no-pager
+Vendista: привязка терминалов
+В database.py задан маппинг Location.id -> term_id Vendista.
 
-Простой запуск:
+Если добавляются новые точки/терминалы — обновить VENDISTA_TERMINALS_BY_LOCATION_ID.
 
-```bash
-python main.py
-```
+Принудительная синхронизация (проверка)
+Пример: пересинхронизировать январь 2026 для loc_id=1
 
-После этого дашборд будет доступен по адресу:
+bash
+cd /root/coffee-bot
+./venv/bin/python -c "from database import vendista_sync_month_to_dailysales; print(vendista_sync_month_to_dailysales(1, 2026, 1, force=True))"
+Git / backup
+Не коммитить:
 
-```text
-http://<IP_ВАШЕГО_VDS>:5000
-```
+venv/
 
-Рекомендуется оформить запуск через systemd‑сервис и, при необходимости, повесить nginx как reverse‑proxy, но это остаётся на усмотрение администратора сервера.
+__pycache__/
 
-## Структура проекта
+*.pyc
 
-```text
-coffeebudybot/
-├── bot.py              # Telegram‑бот (aiogram)
-├── app.py              # Flask‑приложение (дашборд, финансы, склад, webhook)
-├── main.py             # Точка входа (запускает бот и Flask)
-├── models.py           # SQLAlchemy‑модели (User, Location, CleaningReport, DailySales, MonthlyFixedCosts, склад)
-├── database.py         # Логика работы с БД (отчёты, финансы, склад)
-├── templates/
-│   ├── base.html
-│   ├── dashboard.html  # Главный дашборд
-│   ├── inventory.html  # Склад
-│   ├── finance.html    # Финансовый модуль
-│   ├── login.html      # Авторизация
-│   └── access_denied.html
-├── static/             # CSS/JS/картинки
-├── photos/             # Сохранённые фотографии отчётов
-├── tests/
-│   └── test_playwright.py
-├── run_local.sh        # Пример скрипта запуска
-├── requirements.txt
-└── прочие служебные файлы (runtime.txt, Procfile, set_webhook.py и т.д.)
-```
+*.db (SQLite)
 
-## Использование
+любые *.env/секреты
 
-### Telegram‑бот
+Рекомендуемый сценарий:
 
-1. Запустите бота и отправьте `/start`.
-2. Выберите локацию.
-3. Следуйте инструкциям бота:
-   - выберите точку;
-   - сделайте фото до и после уборки;
-   - отметьте расходники и их количество;
-   - отправьте отчёт.
+репозиторий хранит код и шаблоны конфигурации (env.example)
 
-Отчёт сохраняется в БД (`CleaningReport`), а расходники автоматически списываются со склада соответствующей локации.
+реальные секреты лежат только в /etc/coffee-bot/env
 
-### Веб‑дашборд
+text
 
-Откройте в браузере:
+## 2) Добавь .gitignore (готовый)
+Создай `/root/coffee-bot/.gitignore`:
 
-```text
-http://<IP_ВАШЕГО_VDS>:5000
-```
+```gitignore
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
 
-Основные разделы:
+# venv
+venv/
+.venv/
 
-- **Overview** (`/`) — последние отчёты, суммарные затраты, статистика по локациям.
-- **Inventory** (`/inventory`) — склад.
-- **Finance** (`/finance`) — финансовый модуль по локациям.
+# Env / secrets (на всякий)
+.env
+*.env
+.env.*
 
-#### Склад (`/inventory`)
+# DB / local data
+*.db
+*.sqlite
+*.sqlite3
 
-Раздел «Склад» позволяет:
+# Logs
+*.log
 
-- Вести список номенклатур (ингредиенты, упаковка, прочие расходники).
-- Задавать глобальный остаток и минимальный глобальный остаток.
-- Вести остатки по каждой локации (`LocationStock`).
-- Задавать минимальные остатки по локации и видеть алерты по позициям ниже минимума.
-- Быстро добавлять типовые позиции через пресеты категорий.
+# OS
+.DS_Store
+Если venv/ или *.db уже случайно попадали в git, то одного .gitignore мало — надо убрать из индекса git rm --cached ....
+​
 
-Расходники из отчётов бота автоматически списываются с соответствующей локации.
+3) Инициализируй git и сделай первый коммит
+Выполни:
 
-#### Финансовый модуль (`/finance`)
+bash
+cd /root/coffee-bot
+git init
+git add README.md .gitignore .
+git commit -m "Initial commit: coffee-bot with Vendista sync"
+Типовой порядок: git init -> add -> commit.
 
-По выбранной локации и месяцу модуль считает:
+4) Запушь в удалённый репозиторий (GitHub/GitLab)
+Создай пустой репозиторий на GitHub/GitLab (без README).
 
-- **Выручка за месяц** — по таблице `DailySales` (total).
-- **Себестоимость (COGS)** — по `CleaningReport.total_cost`.
-- **Валовая прибыль** — выручка − COGS.
-- **Постоянные расходы** (`MonthlyFixedCosts`):
-  - аренда;
-  - ФОТ;
-  - логистика;
-  - прочие расходы;
-  - ручные значения комиссий и сервиса Vendista (по желанию).
+Подключи remote и запушь (на main):
 
-Автоматически рассчитываются комиссии и налог:
+bash
+git branch -M main
+git remote add origin https://github.com/<USER>/<REPO>.git
+git push -u origin main
+git push origin main — стандартная команда для отправки коммитов на remote.
 
-- комиссия СБП — 2.4% с безналичной выручки;
-- комиссия Vendista — 0.1% с безналичной выручки;
-- сервис Vendista — фикс 70 ₽ на терминал (по умолчанию, можно задать своё значение на локацию);
-- налог ИП — 10% с общей выручки.
+5) Быстрый “бэкап” через git дальше
+Каждый раз, когда хочешь сохранить состояние:
 
-Считаются показатели:
-
-- `revenue` — выручка;
-- `cogs` — себестоимость;
-- `gross_profit` — валовая прибыль;
-- `fixed_total` — суммарные фиксированные расходы;
-- `net_profit` — валовая прибыль минус фиксированные расходы;
-- `net_profit_full` — выручка минус COGS, все фиксированные расходы, комиссии и налог.
-
-##### Дневная выручка (диапазон дат)
-
-Внизу страницы `/finance` есть блок «Отчёт по продажам за диапазон дат»:
-
-- выбирается локация, дата «с» и «по»;
-- система суммирует по `DailySales`:
-  - общую выручку;
-  - наличные;
-  - безнал;
-  - количество чеков;
-- выводится агрегированная таблица за выбранный период.
-
-Это позволяет быстро свериться с отчётами Vendista за любой произвольный диапазон дат.
-
-### Авторизация и роли
-
-- Вход по логину/паролю через `/login`.
-- Вход через Telegram Login Widget:
-  - проверяется подпись (`hash`) на основе токена бота;
-  - пользователь создаётся/обновляется в БД;
-  - если его Telegram‑ID входит в `ADMIN_IDS`, ему присваивается роль `admin`.
-- В шаблонах доступны `current_user` и `current_role`.
-- Для чувствительных разделов (финансы, склад, настройки) используется декоратор `admin_required`.
-
-## API‑эндпоинты
-
-- `GET /` — главная страница дашборда.
-- `GET /api/reports` — список отчётов уборки (JSON).
-- `GET /export/reports` — экспорт отчётов по уборке в CSV.
-- `GET /export/inventory` — экспорт складских данных в CSV.
-- `GET /api/low_stock` — алерты по остаткам на складе (JSON).
-- `GET /finance` — финансовый модуль.
-- `POST /webhook` — webhook для Telegram‑бота.
-- `GET /health` (если настроен) — health‑check приложения.
-
-## Лицензия и авторы
-
-- **Лицензия:** укажите тип лицензии для проекта (например, MIT или Proprietary).
-- **Авторы:** укажите владельца проекта и контактные данные (Telegram, e‑mail).
-```
+bash
+cd /root/coffee-bot
+git status
+git add .
+git commit -m "backup: <кратко что изменил>"
+git push

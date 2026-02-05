@@ -1,7 +1,13 @@
-from datetime import datetime
-from typing import List, Dict, Optional
-from collections import defaultdict
+import os
+import json
 import logging
+import socket
+from datetime import datetime
+from typing import List, Dict, Optional, Tuple
+from collections import defaultdict
+from urllib.parse import urlencode
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError, URLError
 
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func
@@ -16,31 +22,284 @@ from models import (
     MonthlyFixedCosts,
 )
 
-logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 
-# ==================== СТАРЫЕ ФУНКЦИИ (ОТЧЁТЫ / ЛОКАЦИИ) ====================
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None:
+        return float(default)
+    raw = raw.strip().replace(",", ".")
+    try:
+        return float(raw)
+    except ValueError:
+        return float(default)
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return int(default)
+    raw = raw.strip()
+    try:
+        return int(raw)
+    except ValueError:
+        return int(default)
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return bool(default)
+    raw = raw.strip().lower()
+    return raw in ("1", "true", "yes", "y", "on")
+
+
+# ==================== VENDISTA (SYNC -> DailySales) ====================
+
+# Location.id (твоя БД) -> term_id Vendista (терминал)
+VENDISTA_TERMINALS_BY_LOCATION_ID: Dict[int, List[int]] = {
+    1: [174292],  # Восстания 104
+    2: [178429],  # Достоевского 63
+    3: [219210],  # Фучика 68
+    4: [157591],  # П. Лумумбы 47/1
+    5: [147451],  # КСК
+    6: [147456],  # Халтурина 8А
+}
+
+# TTL, чтобы не бить API на каждое обновление страницы
+_LAST_VENDISTA_SYNC: Dict[Tuple[int, int, int], datetime] = {}
+
+
+def _vendista_base_url() -> str:
+    return (os.getenv("VENDISTA_BASE_URL") or "https://api.vendista.ru:99").rstrip("/")
+
+
+def _vendista_token() -> str:
+    token = (os.getenv("VENDISTA_TOKEN") or "").strip()
+    if not token:
+        raise RuntimeError("VENDISTA_TOKEN is not set in environment")
+    return token
+
+
+def _vendista_parse_time(time_str: str) -> Optional[datetime]:
+    if not time_str:
+        return None
+    s = str(time_str).strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _http_get_json(url: str, timeout: int = 50) -> Dict:
+    req = Request(url, headers={"User-Agent": "coffee-bot/1.0"})
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+        return json.loads(raw.decode("utf-8"))
+    except HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode("utf-8", errors="replace")
+        except Exception:
+            body = ""
+        logging.error("Vendista HTTPError %s url=%s body=%s", e.code, url, body[:800])
+        raise
+    except URLError as e:
+        logging.error("Vendista URLError url=%s err=%s", url, e)
+        raise
+    except socket.timeout:
+        logging.error("Vendista timeout url=%s", url)
+        raise
+
+
+def vendista_fetch_transactions(term_id: int, dt_from: datetime, dt_to: datetime) -> List[Dict]:
+    """
+    Выкачивает ВСЕ страницы /transactions за период.
+
+    Важно: Vendista может ограничивать items_per_page (часто 50),
+    поэтому стоп-условие делаем по items_count из ответа, а не по "len(items) < requested".
+    """
+    base_url = _vendista_base_url()
+    token = _vendista_token()
+
+    # Можно оставить 50 (как часто отдаёт Vendista), но если Vendista разрешит больше — ок. [web:146]
+    requested_per_page = _env_int("VENDISTA_ITEMS_PER_PAGE", 50)
+    if requested_per_page < 10:
+        requested_per_page = 50
+
+    max_pages = _env_int("VENDISTA_MAX_PAGES", 500)
+    timeout = _env_int("VENDISTA_TIMEOUT_SEC", 50)
+
+    all_items: List[Dict] = []
+    seen_ids = set()
+
+    page = 1
+    total_expected: Optional[int] = None
+
+    while True:
+        params = {
+            "token": token,
+            "TermId": int(term_id),
+            "OrderDesc": "true",
+            "DateFrom": dt_from.strftime("%Y-%m-%d %H:%M:%S"),
+            "DateTo": dt_to.strftime("%Y-%m-%d %H:%M:%S"),
+            "ItemsPerPage": int(requested_per_page),
+            "PageNumber": int(page),
+        }
+        url = f"{base_url}/transactions?{urlencode(params)}"
+        data = _http_get_json(url, timeout=timeout)
+
+        if not isinstance(data, dict):
+            break
+
+        if total_expected is None:
+            try:
+                total_expected = int(data.get("items_count") or 0)
+            except (TypeError, ValueError):
+                total_expected = 0
+
+        items = data.get("items") or []
+        if not items:
+            break
+
+        # дедуп по id (на случай повторов/пересечений страниц)
+        for it in items:
+            tx_id = it.get("id")
+            if tx_id is None:
+                all_items.append(it)
+                continue
+            if tx_id in seen_ids:
+                continue
+            seen_ids.add(tx_id)
+            all_items.append(it)
+
+        if total_expected and len(all_items) >= total_expected:
+            break
+
+        page += 1
+        if page > max_pages:
+            logging.warning("Vendista pagination exceeded max_pages=%s, stop.", max_pages)
+            break
+
+    return all_items
+
+
+def vendista_sync_month_to_dailysales(location_id: int, year: int, month: int, force: bool = False) -> Dict:
+    """
+    Синхронизирует Vendista -> DailySales за месяц.
+
+    Правила (как ты сказал):
+    - учитываем только проведённые: result=1 и status=1
+    - возвраты не учитываем
+    - оплата только картой => revenue_card = revenue_total, revenue_cash = 0.0
+    """
+    if not _env_bool("VENDISTA_SYNC_ON_READ", True) and not force:
+        return {"synced": False, "reason": "VENDISTA_SYNC_ON_READ=0", "updated_days": 0, "tx_total": 0, "tx_used": 0}
+
+    ttl_min = _env_int("VENDISTA_SYNC_TTL_MINUTES", 15)
+    if ttl_min < 0:
+        ttl_min = 0
+
+    key = (int(location_id), int(year), int(month))
+    now = datetime.now()
+    last = _LAST_VENDISTA_SYNC.get(key)
+    if not force and last and ttl_min > 0:
+        if (now - last).total_seconds() < ttl_min * 60:
+            return {"synced": False, "reason": "ttl", "updated_days": 0, "tx_total": 0, "tx_used": 0}
+
+    term_ids = VENDISTA_TERMINALS_BY_LOCATION_ID.get(int(location_id), [])
+    if not term_ids:
+        raise RuntimeError(f"No Vendista term_id mapping for location_id={location_id}")
+
+    month_start = datetime(year, month, 1)
+    month_end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
+
+    logging.info("Vendista sync start: loc=%s year=%s month=%s terms=%s", location_id, year, month, term_ids)
+
+    by_day = defaultdict(lambda: {"total": 0.0, "checks": 0})
+    tx_total = 0
+    tx_used = 0
+
+    for term_id in term_ids:
+        items = vendista_fetch_transactions(term_id, month_start, month_end)
+        tx_total += len(items)
+        logging.info("Vendista term=%s got items=%s", term_id, len(items))
+
+        for it in items:
+            try:
+                result = int(it.get("result") or 0)
+            except (TypeError, ValueError):
+                result = 0
+            try:
+                status = int(it.get("status") or 0)
+            except (TypeError, ValueError):
+                status = 0
+
+            if result != 1:
+                continue
+            if status != 1:
+                continue
+
+            dt = _vendista_parse_time(it.get("time"))
+            if not dt:
+                continue
+
+            try:
+                amount_rub = float(int(it.get("sum") or 0)) / 100.0
+            except (TypeError, ValueError):
+                amount_rub = 0.0
+
+            if amount_rub <= 0:
+                continue
+
+            d = dt.date()
+            by_day[d]["total"] += amount_rub
+            by_day[d]["checks"] += 1
+            tx_used += 1
+
+    updated_days = 0
+    for d, agg in by_day.items():
+        ok = create_or_update_daily_sales(
+            location_id=location_id,
+            date=datetime(d.year, d.month, d.day),
+            revenue_total=agg["total"],
+            revenue_cash=0.0,
+            revenue_card=agg["total"],
+            checks_count=agg["checks"],
+        )
+        if ok:
+            updated_days += 1
+
+    _LAST_VENDISTA_SYNC[key] = now
+    logging.info(
+        "Vendista sync done: loc=%s year=%s month=%s tx_total=%s tx_used=%s updated_days=%s",
+        location_id, year, month, tx_total, tx_used, updated_days
+    )
+    return {"synced": True, "reason": "ok", "updated_days": updated_days, "tx_total": tx_total, "tx_used": tx_used}
+
+
+# ==================== CLEANING REPORTS / LOCATIONS ====================
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
-    """Сохранить отчет об уборке в БД и списать расходники со склада"""
     db = SessionLocal()
     try:
-        # --- локация ---
         location = db.query(Location).filter(Location.name == data.get("location")).first()
         if not location:
-            logging.error(f"Локация '{data.get('location')}' не найдена!")
+            logging.error("Локация '%s' не найдена!", data.get("location"))
             return None
 
-        # --- времена ---
         try:
             starttime = datetime.strptime(data["start_time"], "%d.%m.%Y %H:%M:%S")
             endtime = datetime.strptime(data["end_time"], "%d.%m.%Y %H:%M:%S")
         except (ValueError, KeyError) as e:
-            logging.error(f"Ошибка парсинга времени: {e}")
+            logging.error("Ошибка парсинга времени: %s", e)
             starttime = datetime.now()
             endtime = datetime.now()
 
-        # --- создаём отчёт ---
         report = CleaningReport(
             user_id=data.get("user_id"),
             location_id=location.id,
@@ -63,12 +322,8 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
         db.refresh(report)
         report_id = report.id
 
-        logging.info(f"Отчет #{report_id} сохранен в БД (Локация: {location.name})")
-
-        # --- списание расходников из склада ---
         supplies = data.get("supplies") or []
         if supplies:
-            logging.info(f"Списание расходников для отчёта #{report_id}: {len(supplies)} позиций")
             for supply in supplies:
                 raw_name = supply.get("item")
                 qty = float(supply.get("qty") or 0)
@@ -79,12 +334,7 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
                 if not item_name_norm:
                     continue
 
-                # ищем/создаем InventoryItem
-                item = (
-                    db.query(InventoryItem)
-                    .filter(InventoryItem.name == item_name_norm)
-                    .first()
-                )
+                item = db.query(InventoryItem).filter(InventoryItem.name == item_name_norm).first()
                 if not item:
                     item = InventoryItem(
                         name=item_name_norm,
@@ -94,15 +344,10 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
                     )
                     db.add(item)
                     db.flush()
-                    logging.info(f"Создан новый InventoryItem: {item_name_norm} (id={item.id})")
 
-                # списываем со склада по локации: current_stock -= qty
                 stock = (
                     db.query(LocationStock)
-                    .filter(
-                        LocationStock.location_id == location.id,
-                        LocationStock.item_id == item.id,
-                    )
+                    .filter(LocationStock.location_id == location.id, LocationStock.item_id == item.id)
                     .first()
                 )
                 if not stock:
@@ -116,98 +361,65 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
                 else:
                     stock.current_stock = float(stock.current_stock or 0) - qty
 
-                logging.info(
-                    f"Списано {qty} единиц '{item_name_norm}' для локации '{location.name}' "
-                    f"(item_id={item.id})"
-                )
-
             db.commit()
 
         return report_id
 
     except Exception as e:
         db.rollback()
-        logging.error(f"Ошибка при сохранении отчета: {str(e)}")
-        import traceback
-        traceback.print_exc()
+        logging.error("Ошибка при сохранении отчета: %s", e)
         return None
     finally:
         db.close()
 
 
 def norm_item(s: Optional[str]) -> str:
-    """
-    Нормализует строку: обрезает пробелы, приводит к нижнему регистру и убирает лишние пробелы внутри.
-    Используется для унификации ключей расходников.
-    """
     return " ".join((s or "").strip().lower().split())
 
 
 def get_reports_by_location(location_name: Optional[str] = None, limit: int = 100) -> List[CleaningReport]:
-    """Получить отчеты с загруженными локациями или статистику по локации"""
     db = SessionLocal()
     try:
         query = db.query(CleaningReport).options(joinedload(CleaningReport.location))
-
         if location_name:
             query = query.join(Location).filter(Location.name == location_name)
-
-        reports = query.order_by(CleaningReport.created_at.desc()).limit(limit).all()
-
-        return reports
+        return query.order_by(CleaningReport.created_at.desc()).limit(limit).all()
     except Exception as e:
-        print(f"❌ Ошибка получения отчетов: {str(e)}")
+        logging.error("Ошибка получения отчетов: %s", e)
         return []
     finally:
         db.close()
 
 
 def get_location_summary(location_name: str) -> Dict:
-    """Получить общую статистику по локации (общие отчеты, затраты, среднее и т.д.)"""
-    try:
-        reports = get_reports_by_location(location_name)
+    reports = get_reports_by_location(location_name)
+    if not reports:
+        return {"location": location_name, "total_reports": 0, "total_cost": 0.0, "avg_cost": 0.0, "min_cost": 0.0, "max_cost": 0.0}
 
-        if not reports:
-            return {
-                "location": location_name,
-                "total_reports": 0,
-                "total_cost": 0.0,
-                "avg_cost": 0.0,
-                "min_cost": 0.0,
-                "max_cost": 0.0,
-            }
-
-        total_cost = sum((r.total_cost or 0) for r in reports)
-        avg_cost = total_cost / len(reports) if len(reports) else 0.0
-
-        return {
-            "location": location_name,
-            "total_reports": len(reports),
-            "total_cost": round(total_cost, 2),
-            "avg_cost": round(avg_cost, 2),
-            "min_cost": round(min((r.total_cost or 0) for r in reports), 2),
-            "max_cost": round(max((r.total_cost or 0) for r in reports), 2),
-        }
-
-    except Exception as e:
-        print(f"❌ Ошибка получения статистики: {str(e)}")
-        return {}
+    total_cost = sum((r.total_cost or 0) for r in reports)
+    avg_cost = total_cost / len(reports) if reports else 0.0
+    return {
+        "location": location_name,
+        "total_reports": len(reports),
+        "total_cost": round(total_cost, 2),
+        "avg_cost": round(avg_cost, 2),
+        "min_cost": round(min((r.total_cost or 0) for r in reports), 2),
+        "max_cost": round(max((r.total_cost or 0) for r in reports), 2),
+    }
 
 
 def get_all_locations() -> List[Location]:
-    """Получить все локации"""
     db = SessionLocal()
     try:
         return db.query(Location).order_by(Location.name).all()
     except Exception as e:
-        print(f"❌ Ошибка получения локаций: {str(e)}")
+        logging.error("Ошибка получения локаций: %s", e)
         return []
     finally:
         db.close()
 
 
 def set_cleanliness_rating(report_id: int, rating: str) -> bool:
-    """Обновить оценку чистоты для отчёта"""
     db = SessionLocal()
     try:
         report = db.query(CleaningReport).filter(CleaningReport.id == report_id).first()
@@ -218,14 +430,13 @@ def set_cleanliness_rating(report_id: int, rating: str) -> bool:
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка обновления cleanliness_rating: {e}")
+        logging.error("Ошибка обновления cleanliness_rating: %s", e)
         return False
     finally:
         db.close()
 
 
 def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = None) -> Dict:
-    """Получить помесячный учет расходников по локации"""
     db = SessionLocal()
     try:
         if year is None:
@@ -252,19 +463,17 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
             if not report.supplies:
                 continue
 
-            month = report.created_at.month if report.created_at else None
-            if not month:
+            m = report.created_at.month if report.created_at else None
+            if not m:
                 continue
 
-            # количества
             for supply in report.supplies:
                 item_name = norm_item(supply.get("item"))
                 if not item_name:
                     continue
                 qty = float(supply.get("qty") or 0)
-                monthly_quantities[month][item_name] += qty
+                monthly_quantities[m][item_name] += qty
 
-            # стоимости
             if report.supply_costs:
                 for item_name_raw, cost in report.supply_costs.items():
                     item_name = norm_item(item_name_raw)
@@ -272,26 +481,22 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
                         continue
                     if item_name in ("всего", "итого", "total", "total_cost"):
                         continue
-                    monthly_costs[month][item_name] += float(cost or 0)
-
-        monthly_quantities = {m: dict(items) for m, items in monthly_quantities.items()}
-        monthly_costs = {m: dict(items) for m, items in monthly_costs.items()}
+                    monthly_costs[m][item_name] += float(cost or 0)
 
         return {
             "location": location_name,
             "year": year,
-            "monthly_quantities": monthly_quantities,
-            "monthly_costs": monthly_costs,
+            "monthly_quantities": {m: dict(items) for m, items in monthly_quantities.items()},
+            "monthly_costs": {m: dict(items) for m, items in monthly_costs.items()},
         }
-
     except Exception as e:
-        print(f"❌ Ошибка получения месячных данных: {e}")
+        logging.error("Ошибка получения месячных данных: %s", e)
         return {}
     finally:
         db.close()
 
 
-# ==================== НОВЫЕ ФУНКЦИИ (ФИНАНСЫ) ====================
+# ==================== FINANCE ====================
 
 def create_or_update_daily_sales(
     location_id: int,
@@ -301,20 +506,13 @@ def create_or_update_daily_sales(
     revenue_card: float = 0.0,
     checks_count: int = 0,
 ) -> bool:
-    """
-    Создать или обновить запись дневной выручки для локации и даты.
-    Удобно для ручного ввода из ЛК Vendista.
-    """
     db = SessionLocal()
     try:
         day_start = datetime(date.year, date.month, date.day)
 
         sales = (
             db.query(DailySales)
-            .filter(
-                DailySales.location_id == location_id,
-                DailySales.date == day_start,
-            )
+            .filter(DailySales.location_id == location_id, DailySales.date == day_start)
             .first()
         )
 
@@ -338,39 +536,8 @@ def create_or_update_daily_sales(
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка create_or_update_daily_sales: {e}")
+        logging.error("Ошибка create_or_update_daily_sales: %s", e)
         return False
-    finally:
-        db.close()
-
-
-def get_monthly_revenue(location_id: int, year: int, month: int) -> float:
-    """
-    Суммарная выручка за месяц по локации.
-    """
-    db = SessionLocal()
-    try:
-        month_start = datetime(year, month, 1)
-        if month == 12:
-            month_end = datetime(year + 1, 1, 1)
-        else:
-            month_end = datetime(year, month + 1, 1)
-
-        total = (
-            db.query(DailySales)
-            .filter(
-                DailySales.location_id == location_id,
-                DailySales.date >= month_start,
-                DailySales.date < month_end,
-            )
-            .with_entities(DailySales.revenue_total)
-            .all()
-        )
-
-        return float(sum(row[0] or 0 for row in total))
-    except Exception as e:
-        print(f"❌ Ошибка get_monthly_revenue: {e}")
-        return 0.0
     finally:
         db.close()
 
@@ -388,14 +555,6 @@ def create_or_update_monthly_fixed_costs(
     taxes: Optional[float] = None,
     other: Optional[float] = None,
 ) -> bool:
-    """
-    Создать или обновить постоянные расходы за месяц по локации.
-
-    Логика:
-    - rent, payroll, logistics, taxes, other — ручные значения, сохраняем в *_manual;
-    - sbp_commission_manual, terminal_commission_manual, vendista_service_manual —
-      отдельные ручные оверрайды комиссий и обслуживания Vendista.
-    """
     db = SessionLocal()
     try:
         costs = (
@@ -409,14 +568,9 @@ def create_or_update_monthly_fixed_costs(
         )
 
         if not costs:
-            costs = MonthlyFixedCosts(
-                location_id=location_id,
-                year=year,
-                month=month,
-            )
+            costs = MonthlyFixedCosts(location_id=location_id, year=year, month=month)
             db.add(costs)
 
-        # Базовые ручные поля: если передано значение, кладём в *_manual
         if rent is not None:
             costs.rent_manual = float(rent)
         if payroll is not None:
@@ -428,7 +582,6 @@ def create_or_update_monthly_fixed_costs(
         if other is not None:
             costs.other_manual = float(other)
 
-        # Комиссии/обслуживание Vendista ручные
         if sbp_commission_manual is not None:
             costs.sbp_commission_manual = float(sbp_commission_manual)
         if terminal_commission_manual is not None:
@@ -440,29 +593,19 @@ def create_or_update_monthly_fixed_costs(
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка create_or_update_monthly_fixed_costs: {e}")
+        logging.error("Ошибка create_or_update_monthly_fixed_costs: %s", e)
         return False
     finally:
         db.close()
 
 
 def _get_fixed_value(base: Optional[float], manual: Optional[float]) -> float:
-    """
-    Если есть ручное значение, используем его, иначе — базовое.
-    """
     if manual is not None:
         return float(manual)
     return float(base or 0.0)
 
 
 def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str, float]:
-    """
-    Получить словарь с постоянными расходами за месяц по локации.
-
-    Возвращает уже «эффективные» значения:
-    - если задан *_manual — берём его;
-    - иначе используем базовые поля rent/payroll/logistics/...
-    """
     db = SessionLocal()
     try:
         costs = (
@@ -506,7 +649,7 @@ def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str
             "other": float(other_eff),
         }
     except Exception as e:
-        print(f"❌ Ошибка get_monthly_fixed_costs: {e}")
+        logging.error("Ошибка get_monthly_fixed_costs: %s", e)
         return {
             "rent": 0.0,
             "payroll": 0.0,
@@ -522,65 +665,38 @@ def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str
 
 
 def get_monthly_cogs(location_id: int, year: int, month: int) -> float:
-    """
-    Посчитать суммарную себестоимость (COGS) по отчетам CleaningReport за месяц по локации.
-    Использует поле total_cost.
-    """
     db = SessionLocal()
     try:
         month_start = datetime(year, month, 1)
-        if month == 12:
-            month_end = datetime(year + 1, 1, 1)
-        else:
-            month_end = datetime(year, month + 1, 1)
+        month_end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
 
-        reports = (
-            db.query(CleaningReport)
-            .filter(
-                CleaningReport.location_id == location_id,
-                CleaningReport.created_at >= month_start,
-                CleaningReport.created_at < month_end,
-            )
-            .with_entities(CleaningReport.total_cost)
+        rows = (
+            db.query(CleaningReport.total_cost)
+            .filter(CleaningReport.location_id == location_id)
+            .filter(CleaningReport.created_at >= month_start)
+            .filter(CleaningReport.created_at < month_end)
             .all()
         )
-
-        return float(sum(r[0] or 0.0 for r in reports))
+        return float(sum(r[0] or 0.0 for r in rows))
     except Exception as e:
-        print(f"❌ Ошибка get_monthly_cogs: {e}")
+        logging.error("Ошибка get_monthly_cogs: %s", e)
         return 0.0
     finally:
         db.close()
 
 
 def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict:
-    """
-    Комплексная сводка по локации за месяц:
-    - выручка
-    - себестоимость (COGS)
-    - валовая прибыль
-    - постоянные расходы (по категориям и суммарно)
-    - комиссии (Сбер, Vendista, обслуживание Vendista)
-    - налог ИП
-    - чистая прибыль
-    """
-    # 1) Базовые вещи
-    revenue = get_monthly_revenue(location_id, year, month)
-    cogs = get_monthly_cogs(location_id, year, month)
-    gross_profit = revenue - cogs
+    # Vendista sync
+    try:
+        vendista_sync_month_to_dailysales(location_id, year, month, force=False)
+    except Exception as e:
+        logging.error("Vendista sync failed: %s", e)
 
-    fixed = get_monthly_fixed_costs(location_id, year, month)
-    fixed_total = sum(fixed.values())
+    month_start = datetime(year, month, 1)
+    month_end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
 
-    # 2) Суммы по безналу и общей выручке за месяц
     db = SessionLocal()
     try:
-        month_start = datetime(year, month, 1)
-        if month == 12:
-            month_end = datetime(year + 1, 1, 1)
-        else:
-            month_end = datetime(year, month + 1, 1)
-
         totals = (
             db.query(
                 func.coalesce(func.sum(DailySales.revenue_total), 0).label("total"),
@@ -593,102 +709,102 @@ def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict
             .filter(DailySales.date < month_end)
             .one()
         )
-
-        total_revenue_sum = float(totals.total or 0.0)
-        total_card_sum = float(totals.card or 0.0)
+        revenue_total = float(totals.total or 0.0)
+        revenue_card = float(totals.card or 0.0)
+        revenue_cash = float(totals.cash or 0.0)
+        checks_count = int(totals.checks or 0)
     finally:
         db.close()
 
-    # 3) Комиссии и налог — автоформула
-    sbp_commission_calc = 0.024 * total_card_sum          # Сбер 2.4% с безнала
-    vendista_commission_calc = 0.001 * total_card_sum     # Vendista 0.1% с безнала
-    tax_calc = 0.10 * total_revenue_sum                   # Налог ИП 10% с выручки
+    cogs = float(get_monthly_cogs(location_id, year, month) or 0.0)
+    gross_profit = revenue_total - cogs
 
-    # Обслуживание Vendista: 70 ₽ * 6 терминалов (общий фикс)
-    terminals_count = 6
-    vendista_service_total_calc = 70.0 * terminals_count
+    fixed = get_monthly_fixed_costs(location_id, year, month)
 
-    # Ставка на одну локацию (по умолчанию 70 ₽) или ручное значение
-    vendista_service_per_location = fixed.get("vendista_service", 0.0)
-    if vendista_service_per_location == 0.0:
-        vendista_service_per_location = vendista_service_total_calc / terminals_count
+    # обслуж. Vendista: либо ручное, либо авто (70 * N)
+    vendista_service_eff = float(fixed.get("vendista_service", 0.0) or 0.0)
+    if vendista_service_eff <= 0:
+        per_terminal = _env_float("VENDISTA_SERVICE_PER_TERMINAL_RUB", 70.0)
+        terminals_count = _env_int("VENDISTA_TERMINALS_COUNT", 1)
+        if terminals_count < 1:
+            terminals_count = 1
+        vendista_service_eff = per_terminal * terminals_count
 
-    # Суммарные комиссии и налог (по автоформуле, без Vendista‑сервиса: он уже в fixed)
-    commissions_total = (
-        sbp_commission_calc
-        + vendista_commission_calc
-        + tax_calc
+    # fixed_total = только фикс-расходы (без комиссий и налога)
+    fixed_total = (
+        float(fixed.get("rent", 0.0) or 0.0)
+        + float(fixed.get("payroll", 0.0) or 0.0)
+        + float(fixed.get("logistics", 0.0) or 0.0)
+        + float(fixed.get("other", 0.0) or 0.0)
+        + float(vendista_service_eff or 0.0)
     )
 
-    # Все расходы: себестоимость + фиксированные (аренда/ФОТ/логистика/прочие + vendista_service_per_location)
-    # + комиссии/налоги
-    total_expenses = (
-        cogs
-        + fixed_total
-        + commissions_total
-    )
+    # комиссии и налог — отдельно (и не дублируем)
+    sbp_override = float(fixed.get("sbp_commission", 0.0) or 0.0)
+    terminal_override = float(fixed.get("terminal_commission", 0.0) or 0.0)
+    taxes_override = float(fixed.get("taxes", 0.0) or 0.0)
 
-    net_profit_full = revenue - total_expenses
+    sbp_commission = sbp_override if sbp_override > 0 else (0.024 * revenue_card)
+    terminal_commission = terminal_override if terminal_override > 0 else (0.001 * revenue_card)
+    taxes = taxes_override if taxes_override > 0 else (0.10 * revenue_total)
+
+    net_profit = gross_profit - fixed_total
+    net_profit_full = revenue_total - (cogs + fixed_total + sbp_commission + terminal_commission + taxes)
 
     return {
         "location_id": location_id,
         "year": year,
         "month": month,
-        "revenue": round(revenue, 2),
+
+        "revenue_total": round(revenue_total, 2),
+        "revenue_cash": round(revenue_cash, 2),
+        "revenue_card": round(revenue_card, 2),
+        "checks_count": checks_count,
+
         "cogs": round(cogs, 2),
         "gross_profit": round(gross_profit, 2),
-        "fixed_costs": {k: round(v, 2) for k, v in fixed.items()},
+
         "fixed_total": round(fixed_total, 2),
-        "net_profit": round(gross_profit - fixed_total, 2),
+        "sbp_commission": round(sbp_commission, 2),
+        "terminal_commission": round(terminal_commission, 2),
+        "vendista_service": round(float(vendista_service_eff or 0.0), 2),
+        "taxes": round(taxes, 2),
+
+        "net_profit": round(net_profit, 2),
         "net_profit_full": round(net_profit_full, 2),
-        "total_expenses": round(total_expenses, 2),
-        "commissions": {
-            "sbp_calc": round(sbp_commission_calc, 2),
-            "vendista_commission_calc": round(vendista_commission_calc, 2),
-            "vendista_service_total_calc": round(vendista_service_total_calc, 2),
-            "vendista_service_per_location": round(vendista_service_per_location, 2),
-            "tax_calc": round(tax_calc, 2),
-            "total": round(commissions_total, 2),
-        },
-        "payments": {
-            "total_revenue": round(total_revenue_sum, 2),
-            "card": round(total_card_sum, 2),
-        },
     }
 
 
-# ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
+# ==================== INVENTORY / STOCK ====================
 
 def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
     db = SessionLocal()
     try:
         return db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
     except Exception as e:
-        print(f"❌ Ошибка получения InventoryItem по id: {e}")
+        logging.error("Ошибка get_inventory_item_by_id: %s", e)
         return None
     finally:
         db.close()
 
 
 def get_inventory_item_by_name(name: str) -> Optional[InventoryItem]:
-    """Поиск номенклатуры по имени (без нормализации)"""
     db = SessionLocal()
     try:
         return db.query(InventoryItem).filter(InventoryItem.name == name).first()
     except Exception as e:
-        print(f"❌ Ошибка получения InventoryItem по имени: {e}")
+        logging.error("Ошибка get_inventory_item_by_name: %s", e)
         return None
     finally:
         db.close()
 
 
 def list_inventory_items() -> List[InventoryItem]:
-    """Все позиции склада (для страницы /inventory)"""
     db = SessionLocal()
     try:
         return db.query(InventoryItem).order_by(InventoryItem.name).all()
     except Exception as e:
-        print(f"❌ Ошибка получения списка InventoryItem: {e}")
+        logging.error("Ошибка list_inventory_items: %s", e)
         return []
     finally:
         db.close()
@@ -700,7 +816,6 @@ def create_inventory_item(
     global_stock: float = 0.0,
     min_global_stock: float = 0.0,
 ) -> Optional[InventoryItem]:
-    """Создать новую номенклатуру на складе"""
     db = SessionLocal()
     try:
         item = InventoryItem(
@@ -715,7 +830,7 @@ def create_inventory_item(
         return item
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка создания InventoryItem: {e}")
+        logging.error("Ошибка create_inventory_item: %s", e)
         return None
     finally:
         db.close()
@@ -728,7 +843,6 @@ def update_inventory_item(
     global_stock: Optional[float] = None,
     min_global_stock: Optional[float] = None,
 ) -> bool:
-    """Обновить поля номенклатуры (для редактирования из дашборда)"""
     db = SessionLocal()
     try:
         item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
@@ -748,14 +862,13 @@ def update_inventory_item(
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка обновления InventoryItem: {e}")
+        logging.error("Ошибка update_inventory_item: %s", e)
         return False
     finally:
         db.close()
 
 
 def delete_inventory_item(item_id: int) -> bool:
-    """Удалить номенклатуру (осторожно: может быть связана с LocationStock)"""
     db = SessionLocal()
     try:
         item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
@@ -766,35 +879,28 @@ def delete_inventory_item(item_id: int) -> bool:
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка удаления InventoryItem: {e}")
+        logging.error("Ошибка delete_inventory_item: %s", e)
         return False
     finally:
         db.close()
 
 
-# ---- LocationStock (остатки по точкам) ----
-
 def get_location_stock(location_id: int, item_id: int) -> Optional[LocationStock]:
-    """Получить остаток конкретного товара на конкретной локации"""
     db = SessionLocal()
     try:
         return (
             db.query(LocationStock)
-            .filter(
-                LocationStock.location_id == location_id,
-                LocationStock.item_id == item_id,
-            )
+            .filter(LocationStock.location_id == location_id, LocationStock.item_id == item_id)
             .first()
         )
     except Exception as e:
-        print(f"❌ Ошибка получения LocationStock: {e}")
+        logging.error("Ошибка get_location_stock: %s", e)
         return None
     finally:
         db.close()
 
 
 def list_location_stocks_by_location(location_id: int) -> List[LocationStock]:
-    """Все остатки по конкретной локации (для карточки точки)"""
     db = SessionLocal()
     try:
         return (
@@ -805,14 +911,13 @@ def list_location_stocks_by_location(location_id: int) -> List[LocationStock]:
             .all()
         )
     except Exception as e:
-        print(f"❌ Ошибка получения остатков по локации: {e}")
+        logging.error("Ошибка list_location_stocks_by_location: %s", e)
         return []
     finally:
         db.close()
 
 
 def list_location_stocks_by_item(item_id: int) -> List[LocationStock]:
-    """Остатки конкретного товара по всем локациям"""
     db = SessionLocal()
     try:
         return (
@@ -823,7 +928,7 @@ def list_location_stocks_by_item(item_id: int) -> List[LocationStock]:
             .all()
         )
     except Exception as e:
-        print(f"❌ Ошибка получения остатков по товару: {e}")
+        logging.error("Ошибка list_location_stocks_by_item: %s", e)
         return []
     finally:
         db.close()
@@ -835,18 +940,11 @@ def set_location_stock(
     current_stock: float,
     min_location_stock: Optional[float] = None,
 ) -> bool:
-    """
-    Установить или обновить остаток на локации.
-    Используется для ручного ввода/правки остатков на странице /inventory.
-    """
     db = SessionLocal()
     try:
         stock = (
             db.query(LocationStock)
-            .filter(
-                LocationStock.location_id == location_id,
-                LocationStock.item_id == item_id,
-            )
+            .filter(LocationStock.location_id == location_id, LocationStock.item_id == item_id)
             .first()
         )
 
@@ -867,29 +965,18 @@ def set_location_stock(
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка установки LocationStock: {e}")
+        logging.error("Ошибка set_location_stock: %s", e)
         return False
     finally:
         db.close()
 
 
-def adjust_location_stock(
-    location_id: int,
-    item_id: int,
-    delta: float,
-) -> bool:
-    """
-    Изменить остаток на локации на delta (может быть отрицательной).
-    Этим потом удобно будет списывать расходники из отчётов бота.
-    """
+def adjust_location_stock(location_id: int, item_id: int, delta: float) -> bool:
     db = SessionLocal()
     try:
         stock = (
             db.query(LocationStock)
-            .filter(
-                LocationStock.location_id == location_id,
-                LocationStock.item_id == item_id,
-            )
+            .filter(LocationStock.location_id == location_id, LocationStock.item_id == item_id)
             .first()
         )
 
@@ -907,29 +994,19 @@ def adjust_location_stock(
         return True
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка изменения LocationStock (delta): {e}")
+        logging.error("Ошибка adjust_location_stock: %s", e)
         return False
     finally:
         db.close()
 
 
-# ---- Агрегированные выборки для дашборда / алертов ----
-
 def get_inventory_dashboard_data() -> Dict[str, Dict]:
-    """
-    Агрегированные данные для страницы /inventory:
-    - список всех items с общим остатком и флагом, что ниже глобального минимума;
-    - по каждому item — остатки по локациям и флаги ниже локальных минимумов.
-    """
     db = SessionLocal()
     try:
         items = db.query(InventoryItem).order_by(InventoryItem.name).all()
         stocks = (
             db.query(LocationStock)
-            .options(
-                joinedload(LocationStock.location),
-                joinedload(LocationStock.item),
-            )
+            .options(joinedload(LocationStock.location), joinedload(LocationStock.item))
             .all()
         )
 
@@ -938,7 +1015,6 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
             stocks_by_item[s.item_id].append(s)
 
         result: Dict[str, Dict] = {}
-
         for item in items:
             item_stocks = stocks_by_item.get(item.id, [])
             total_by_locations = sum(float(s.current_stock or 0) for s in item_stocks)
@@ -960,9 +1036,7 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
                     }
                 )
 
-            below_global_min = float(item.min_global_stock or 0) > 0 and total_global <= float(
-                item.min_global_stock or 0
-            )
+            below_global_min = float(item.min_global_stock or 0) > 0 and total_global <= float(item.min_global_stock or 0)
 
             result[item.id] = {
                 "item_id": item.id,
@@ -976,18 +1050,14 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
             }
 
         return result
-
     except Exception as e:
-        print(f"❌ Ошибка получения данных для inventory dashboard: {e}")
+        logging.error("Ошибка get_inventory_dashboard_data: %s", e)
         return {}
     finally:
         db.close()
 
 
 def get_low_stock_alerts() -> List[Dict]:
-    """
-    Вернуть список алертов по складу для API/бота.
-    """
     data = get_inventory_dashboard_data()
     alerts: List[Dict] = []
     for _id, item in data.items():
@@ -995,7 +1065,6 @@ def get_low_stock_alerts() -> List[Dict]:
         bad_locations = [s for s in item["locations"] if s["below_min"]]
         if not below_global and not bad_locations:
             continue
-
         alerts.append(
             {
                 "item_name": item["name"],
@@ -1008,8 +1077,6 @@ def get_low_stock_alerts() -> List[Dict]:
         )
     return alerts
 
-
-# ---- Пресеты категорий и позиций для склада ----
 
 PRESET_CATEGORIES: List[Dict] = [
     {
@@ -1047,8 +1114,4 @@ PRESET_CATEGORIES: List[Dict] = [
 
 
 def get_preset_categories() -> List[Dict]:
-    """
-    Вернуть список категорий и позиций для выпадающих списков на складе.
-    Структура PRESET_CATEGORIES.
-    """
     return PRESET_CATEGORIES

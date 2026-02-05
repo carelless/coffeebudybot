@@ -1,7 +1,20 @@
-from datetime import datetime
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, JSON, ForeignKey
-from sqlalchemy.orm import sessionmaker, relationship, declarative_base
+from __future__ import annotations
+
 import os
+from datetime import datetime
+
+from sqlalchemy import (
+    create_engine,
+    Column,
+    Integer,
+    String,
+    Float,
+    DateTime,
+    JSON,
+    ForeignKey,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 
 
 # ============ НАСТРОЙКА БД (SQLite) ============
@@ -19,7 +32,11 @@ if not DATABASE_URL:
     else:
         DATABASE_URL = default_sqlite_local
 
-engine = create_engine(DATABASE_URL, echo=False)
+_engine_kwargs = {"echo": False, "future": True}
+if DATABASE_URL.startswith("sqlite"):
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -61,8 +78,6 @@ class Location(Base):
         cascade="all, delete-orphan",
     )
 
-    # DailySales и MonthlyFixedCosts будут линковаться через backref
-
     def __repr__(self):
         return f"<Location: {self.name}>"
 
@@ -72,11 +87,14 @@ class DailySales(Base):
     Ежедневная выручка по локации (данные с Vendista, пока ввод вручную).
     """
     __tablename__ = "daily_sales"
+    __table_args__ = (
+        UniqueConstraint("location_id", "date", name="uq_daily_sales_location_date"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
 
-    date = Column(DateTime, nullable=False)  # дата смены/дня
+    date = Column(DateTime, nullable=False)  # дата смены/дня (храним day-start)
 
     revenue_total = Column(Float, default=0.0)      # общая выручка
     revenue_cash = Column(Float, default=0.0)       # наличные
@@ -102,6 +120,9 @@ class MonthlyFixedCosts(Base):
     - *_manual поля используются как ручной оверрайд: если не None, то в расчётах берём именно их.
     """
     __tablename__ = "monthly_fixed_costs"
+    __table_args__ = (
+        UniqueConstraint("location_id", "year", "month", name="uq_fixed_costs_location_year_month"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
@@ -110,13 +131,13 @@ class MonthlyFixedCosts(Base):
     month = Column(Integer, nullable=False)  # 1-12
 
     # Базовые постоянные расходы (авторасчёт)
-    rent = Column(Float, default=0.0)                  # Аренда
-    payroll = Column(Float, default=0.0)               # ФОТ
-    logistics = Column(Float, default=0.0)             # Логистика
-    sbp_commission = Column(Float, default=0.0)        # Комиссия Сбер (авто)
-    terminal_commission = Column(Float, default=0.0)   # Комиссия терминал (авто)
-    taxes = Column(Float, default=0.0)                 # Налоги (авто)
-    other = Column(Float, default=0.0)                 # Прочие (ручной ввод)
+    rent = Column(Float, default=0.0)                 # Аренда
+    payroll = Column(Float, default=0.0)              # ФОТ
+    logistics = Column(Float, default=0.0)            # Логистика
+    sbp_commission = Column(Float, default=0.0)       # Комиссия Сбер (авто)
+    terminal_commission = Column(Float, default=0.0)  # Комиссия терминал (авто)
+    taxes = Column(Float, default=0.0)                # Налоги (авто)
+    other = Column(Float, default=0.0)                # Прочие (ручной ввод)
 
     # Ручные оверрайды (если не None — перекрывают авторасчёт)
     rent_manual = Column(Float, nullable=True)                 # Аренда вручную
@@ -183,10 +204,6 @@ class CleaningReport(Base):
 class InventoryItem(Base):
     """
     Номенклатура склада (ингредиенты / расходники).
-    Примеры:
-      - Кофе, единица: граммы
-      - Вода, единица: баллоны
-      - Стаканы, единица: упаковки
     """
     __tablename__ = "inventory_items"
 
@@ -215,6 +232,9 @@ class LocationStock(Base):
     Остатки конкретного ингредиента на конкретной локации.
     """
     __tablename__ = "location_stocks"
+    __table_args__ = (
+        UniqueConstraint("location_id", "item_id", name="uq_location_stock_location_item"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
 

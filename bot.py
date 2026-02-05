@@ -1,12 +1,12 @@
-import asyncio
+from __future__ import annotations
+
 import logging
-from typing import Dict, List, Any
 import os
 from pathlib import Path
 from datetime import datetime
+from typing import Dict, List, Any
+
 from aiogram import Bot, Dispatcher, F, Router
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart, Command
@@ -21,23 +21,24 @@ from aiogram.types import (
     InlineKeyboardButton,
     CallbackQuery,
 )
+from aiogram.types.error_event import ErrorEvent
+from aiogram.exceptions import TelegramRetryAfter
 from dotenv import load_dotenv
 
-print("BOT BUILD 2026-01-16 13:49")
 
 logging.basicConfig(
     level=logging.DEBUG,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 
 load_dotenv()
 
-# Получаем токен и ID админа из окружения. При отсутствии ADMIN_CHAT_ID пробуем ADMIN_CHAT_IDS.
+
 API_TOKEN = os.getenv("API_TOKEN")
+
 admin_chat_id_env = os.getenv("ADMIN_CHAT_ID") or os.getenv("ADMIN_CHAT_IDS")
 try:
-    # Если указано несколько ID через запятую, берём первый
-    ADMIN_CHAT_ID = int((admin_chat_id_env or "0").split(',')[0])
+    ADMIN_CHAT_ID = int((admin_chat_id_env or "0").split(",")[0])
 except ValueError:
     ADMIN_CHAT_ID = 0
 
@@ -46,10 +47,12 @@ if not API_TOKEN:
 if not ADMIN_CHAT_ID:
     raise RuntimeError("ADMIN_CHAT_ID is not set")
 
+
 bot: Bot | None = None
 dp = Dispatcher()
 router = Router()
 dp.include_router(router)
+
 
 # --- СЕБЕСТОИМОСТЬ ЗА ЕДИНИЦУ ---
 COFFEE_PRICE_PER_G = 1.49
@@ -66,18 +69,13 @@ NAPKINS_PRICE_PER_PACK = 30.0
 WET_WIPES_PRICE_PER_PACK = 200.0
 HOLDER_DBL_PRICE_PER_PACK = 750.0
 
+
 BASE_DIR = Path(__file__).resolve().parent
 PHOTOS_DIR = BASE_DIR / "photos"
 PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def calc_supply_costs(supplies_dict: Dict[str, Any]) -> Dict[str, float]:
-    # ожидания по единицам ввода:
-    # кофе, сухое молоко, шоколад, раф смесь, сахар — граммы
-    # вода — баллоны
-    # стаканы, крышки, размешиватели, салфетки (сухие/влажные), держатели двойные — упаковка
-    # сиропы — бутылки
-
     coffee_g = float(supplies_dict.get("кофе", 0) or 0)
     dry_g = float(supplies_dict.get("сухое молоко", 0) or 0)
     choc_g = float(supplies_dict.get("шоколад", 0) or 0)
@@ -155,7 +153,7 @@ async def save_photo_locally(bot: Bot, file_id: str, prefix: str, location: str)
     file_path = PHOTOS_DIR / filename
 
     tg_file = await bot.get_file(file_id)
-    await bot.download(tg_file, destination=file_path)
+    await bot.download_file(tg_file.file_path, destination=file_path)
 
     return str(file_path)
 
@@ -167,29 +165,25 @@ if os.getenv("ENABLE_FILE_LOG", "0") == "1":
     logging.getLogger().addHandler(handler)
 
 
-from aiogram.types.error_event import ErrorEvent
-from aiogram.exceptions import TelegramRetryAfter
-
-
 @router.error()
 async def global_error_handler(event: ErrorEvent):
     exc = event.exception
-    # лимит Telegram (слишком часто шлём сообщения/фото)
+
     if isinstance(exc, TelegramRetryAfter):
         logging.warning(f"TelegramRetryAfter: {exc.retry_after} sec")
         return
 
     logging.exception("Unhandled error in handler", exc_info=exc)
 
-    # если есть message, можно уведомить пользователя
     if event.update and getattr(event.update, "message", None):
-        await event.update.message.answer(
-            "❌ Произошла непредвиденная ошибка, попробуй ещё раз или /start"
-        )
+        try:
+            await event.update.message.answer(
+                "❌ Произошла непредвиденная ошибка, попробуй ещё раз или /start"
+            )
+        except Exception:
+            pass
 
 
-# Переменная bot используется только для отправки файлов и сохраняется из
-# верхнего уровня. Не обнуляем её, иначе handlers будут получать None.
 user_location: Dict[int, str] = {}
 
 
@@ -197,13 +191,13 @@ user_location: Dict[int, str] = {}
 
 
 class BeforePhotos(StatesGroup):
-    point = State()  # общий вид локации ДО
-    machine_inside = State()  # кофемашина внутри ДО
+    point = State()
+    machine_inside = State()
 
 
 class AfterPhotos(StatesGroup):
-    point = State()  # общий вид локации ПОСЛЕ
-    machine_inside = State()  # кофемашина внутри ПОСЛЕ
+    point = State()
+    machine_inside = State()
     cleanliness = State()
 
 
@@ -212,20 +206,19 @@ class FinalReport(StatesGroup):
 
 
 class ServiceProcess(StatesGroup):
-    waiting_start = State()  # ждём "Начать обслуживание"
-    washing = State()  # ждём "Запущено"
-    cleaning = State()  # уборка
+    waiting_start = State()
+    washing = State()
+    cleaning = State()
 
 
 class SuppliesFill(StatesGroup):
     waiting_button = State()
     choosing_item = State()
     entering_quantity = State()
-    confirm_quantity = State()  # ← новое состояние для подтверждения
+    confirm_quantity = State()
     after_item = State()
 
 
-# --- СПРАВОЧНИК РАСХОДНИКОВ ---
 SUPPLIES_ITEMS: List[str] = [
     "Кофе",
     "Сухое молоко",
@@ -268,16 +261,14 @@ def get_locations_keyboard() -> ReplyKeyboardMarkup:
         [KeyboardButton(text="Халтурина 8А")],
         [KeyboardButton(text="КСК")],
     ]
-    keyboard = ReplyKeyboardMarkup(
+    return ReplyKeyboardMarkup(
         keyboard=buttons,
         resize_keyboard=True,
         one_time_keyboard=False,
     )
-    return keyboard
 
 
 def get_supplies_keyboard() -> ReplyKeyboardMarkup:
-    # Делаем клавиатуру с расходниками по 2-3 в ряд
     rows: List[List[KeyboardButton]] = []
     row: List[KeyboardButton] = []
     for name in SUPPLIES_ITEMS:
@@ -288,11 +279,10 @@ def get_supplies_keyboard() -> ReplyKeyboardMarkup:
     if row:
         rows.append(row)
 
-    kb = ReplyKeyboardMarkup(
+    return ReplyKeyboardMarkup(
         keyboard=rows,
         resize_keyboard=True,
     )
-    return kb
 
 
 def get_supplies_after_keyboard() -> ReplyKeyboardMarkup:
@@ -307,7 +297,6 @@ def get_supplies_after_keyboard() -> ReplyKeyboardMarkup:
 
 
 def get_cleanliness_keyboard(report_id: int) -> InlineKeyboardMarkup:
-    # Inline-кнопки с привязкой к report_id
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -322,18 +311,40 @@ def get_cleanliness_keyboard(report_id: int) -> InlineKeyboardMarkup:
     )
 
 
+def get_confirm_cancel_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text="✅ Подтвердить"),
+                KeyboardButton(text="❌ Отмена"),
+            ]
+        ],
+        resize_keyboard=True,
+    )
+
+
+def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="✅ Подтвердить отчёт",
+                    callback_data="confirmreport",
+                )
+            ]
+        ]
+    )
+
+
 # --- СТАРТ ---
 
 
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
-    print(f"CMD_START from {message.from_user.id}")
     await state.clear()
-
-    kb = get_locations_keyboard()
     await message.answer(
         "Привет! Выбери локацию, на которой ты сейчас обслуживаешься:",
-        reply_markup=kb,
+        reply_markup=get_locations_keyboard(),
     )
 
 
@@ -357,10 +368,7 @@ async def handle_location_choice(message: Message, state: FSMContext):
     location_name = message.text
 
     user_location[user_id] = location_name
-
-    # сохраняем location в state (важно для последовательности)
     await state.update_data(user_id=user_id, location=location_name)
-    print(f"🟡 user_id сохранён в state: {user_id}, location: {location_name}")
 
     await message.answer(
         f"Локация выбрана: {location_name}\nСейчас сделаем фото-отчёт ДО обслуживания.",
@@ -372,48 +380,43 @@ async def handle_location_choice(message: Message, state: FSMContext):
 
 
 # --- ФОТО ДО: ОБЩИЙ ВИД ---
+
+
 @router.message(BeforePhotos.point, F.photo)
 async def before_point_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
 
     await state.update_data(
         point_photo=photo_id,
-        point_photo_path=(
-            await save_photo_locally(bot, photo_id, "before_point", location)
-        ) if bot else None,
+        point_photo_path=(await save_photo_locally(bot, photo_id, "before_point", location)) if bot else None,
     )
 
     await message.answer(
-        "✅ Принял общий вид локации ДО.\nШаг 2/2. Загрузите фото ВНУТРИ кофемашины ДО обслуживания."
+        "✅ Принял общий вид локации ДО.\n"
+        "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ДО обслуживания."
     )
     await state.set_state(BeforePhotos.machine_inside)
 
 
 @router.message(BeforePhotos.point)
 async def before_point_photo_wrong(message: Message):
-    await message.answer(
-        "Пожалуйста, отправьте фото общего вида локации ДО обслуживания."
-    )
+    await message.answer("Пожалуйста, отправьте фото общего вида локации ДО обслуживания.")
 
 
 # --- ФОТО ДО: ВНУТРИ КОФЕМАШИНЫ ---
+
+
 @router.message(BeforePhotos.machine_inside, F.photo)
 async def before_machine_inside_photo(message: Message, state: FSMContext):
     photo_id = message.photo[-1].file_id
     data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
 
     await state.update_data(
         machine_inside_photo=photo_id,
-        machine_inside_photo_path=(
-            await save_photo_locally(bot, photo_id, "before_inside", location)
-        ) if bot else None,
+        machine_inside_photo_path=(await save_photo_locally(bot, photo_id, "before_inside", location)) if bot else None,
     )
 
     start_service_kb = ReplyKeyboardMarkup(
@@ -421,9 +424,7 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
         resize_keyboard=True,
     )
 
-    await message.answer(
-        "✅ Принял фото внутри кофемашины ДО.\n" "Фото-отчёт ДО завершён.",
-    )
+    await message.answer("✅ Принял фото внутри кофемашины ДО.\nФото-отчёт ДО завершён.")
     await message.answer(
         "Когда будешь готов, нажми кнопку, чтобы начать обслуживание.",
         reply_markup=start_service_kb,
@@ -433,129 +434,16 @@ async def before_machine_inside_photo(message: Message, state: FSMContext):
 
 @router.message(BeforePhotos.machine_inside)
 async def before_machine_inside_photo_wrong(message: Message):
-    await message.answer(
-        "Пожалуйста, отправьте фото ВНУТРИ кофемашины ДО обслуживания."
-    )
+    await message.answer("Пожалуйста, отправьте фото ВНУТРИ кофемашины ДО обслуживания.")
 
 
-# ========== ФОТО ПОСЛЕ ОБСЛУЖИВАНИЯ ==========
-
-
-# --- ФОТО ПОСЛЕ: ОБЩИЙ ВИД ---
-@router.message(AfterPhotos.point, F.photo)
-async def after_point_photo(message: Message, state: FSMContext):
-    # Берём это фото как основное фото отчёта (file_id / unique_id)
-    tg_photo = message.photo[-1]
-    photo_id = tg_photo.file_id
-    photo_unique_id = tg_photo.file_unique_id
-
-    data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
-
-    await state.update_data(
-        point_photo_after=photo_id,
-        point_photo_after_path=(
-            await save_photo_locally(bot, photo_id, "after_point", location)
-        ) if bot else None,
-        main_photo_file_id=photo_id,
-        main_photo_unique_id=photo_unique_id,
-    )
-
-    await message.answer(
-        "✅ Принял общий вид локации ПОСЛЕ.\n"
-        "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
-    )
-    await state.set_state(AfterPhotos.machine_inside)
-
-
-@router.message(AfterPhotos.point)
-async def after_point_photo_wrong(message: Message):
-    await message.answer("Отправьте общий вид локации ПОСЛЕ обслуживания.")
-
-
-# --- ФОТО ПОСЛЕ: ВНУТРИ КОФЕМАШИНЫ ---
-@router.message(AfterPhotos.machine_inside, F.photo)
-async def after_machine_inside_photo(message: Message, state: FSMContext):
-    photo_id = message.photo[-1].file_id
-    data = await state.get_data()
-    location = data.get("location") or user_location.get(
-        message.from_user.id, "unknown"
-    )
-
-    await state.update_data(
-        machine_inside_photo_after=photo_id,
-        machine_inside_photo_after_path=(
-            await save_photo_locally(bot, photo_id, "after_inside", location)
-        ) if bot else None,
-    )
-
-    data = await state.get_data()
-    supplies = data.get("supplies", [])
-    location_text = data.get("location") or user_location.get(
-        message.from_user.id, "неизвестно"
-    )
-
-    supplies_text = (
-        "\n".join([f" • {s['item']}: {s['qty']}" for s in supplies])
-        if supplies
-        else " (не указаны)"
-    )
-
-    # время и длительность
-    start_time = data.get("start_clean_time")
-    if start_time:
-        start_dt = datetime.strptime(start_time, "%d.%m.%Y %H:%M:%S")
-        duration_min = int((datetime.now() - start_dt).total_seconds() // 60)
-        duration_text = f"{duration_min} мин" if duration_min >= 0 else "—"
-    else:
-        duration_text = "—"
-
-    # прикидка затрат
-    raw = {item["item"].lower(): item["qty"] for item in supplies}
-    all_items = [
-        "кофе", "сухое молоко", "шоколад", "раф смесь", "крышки", "стаканы",
-        "размешиватели", "сахар", "вода", "салфетки", "влажные салфетки",
-        "держатели двойные", "сиропы",
-    ]
-    suppliesdict = {name: float(raw.get(name, 0) or 0) for name in all_items}
-    costs = calc_supply_costs(suppliesdict)
-    total_cost = float(costs.get("всего", 0) or 0)
-
-    keyboard = get_fill_finish_keyboard()
-
-    await message.answer(
-        "✅ Принял фото ВНУТРИ кофемашины ПОСЛЕ.\n"
-        "✅ Фото-отчёт ПОСЛЕ завершён!\n\n"
-        f"📍 Локация: {location_text}\n"
-        f"🕐 Время начала: {start_time or '—'}\n"
-        f"⏳ Длительность: {duration_text}\n"
-        f"💰 Затраты: {total_cost:.2f} ₽\n\n"
-        f"📦 Расходники:\n{supplies_text}\n\n"
-        "⬇️ Проверь данные и нажми кнопку, чтобы отправить отчёт.",
-        reply_markup=keyboard,
-    )
-
-    await state.set_state(FinalReport.confirmation)
-
-
-@router.message(AfterPhotos.machine_inside)
-async def after_machine_inside_photo_wrong(message: Message):
-    await message.answer(
-        "Пожалуйста, отправьте фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
-    )
-
-
-# --- ОБСЛУЖИВАНИЕ: КНОПКА "НАЧАТЬ ОБСЛУЖИВАНИЕ" ---
+# ========== ОБСЛУЖИВАНИЕ ==========
 
 
 @router.message(ServiceProcess.waiting_start, F.text == "Начать обслуживание")
 async def start_service(message: Message, state: FSMContext):
-    # фиксируем время начала уборки
-    await state.update_data(
-        start_clean_time=datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-    )
+    await state.update_data(start_clean_time=datetime.now().strftime("%d.%m.%Y %H:%M:%S"))
+
     started_kb = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="Запущено")]],
         resize_keyboard=True,
@@ -566,16 +454,12 @@ async def start_service(message: Message, state: FSMContext):
         "Когда запустите промывку, нажми кнопку «Запущено».",
         reply_markup=started_kb,
     )
-
     await state.set_state(ServiceProcess.washing)
 
 
 @router.message(ServiceProcess.waiting_start)
 async def start_service_wrong(message: Message):
     await message.answer("Нажми, пожалуйста, на кнопку «Начать обслуживание».")
-
-
-# --- ОБСЛУЖИВАНИЕ: ПРОМЫВКА ("ЗАПУЩЕНО") ---
 
 
 @router.message(ServiceProcess.washing, F.text == "Запущено")
@@ -601,7 +485,6 @@ async def washing_started(message: Message, state: FSMContext):
     )
 
     await message.answer(cleaning_text, reply_markup=finish_clean_kb)
-
     await state.set_state(ServiceProcess.cleaning)
 
 
@@ -610,12 +493,8 @@ async def washing_wrong(message: Message):
     await message.answer("Когда запустишь промывку, нажми кнопку «Запущено».")
 
 
-# --- ОБСЛУЖИВАНИЕ: ЗАВЕРШЕНИЕ УБОРКИ И ПЕРЕХОД К РАСХОДНИКАМ ---
-
-
 @router.message(ServiceProcess.cleaning, F.text == "Завершить уборку на локации")
 async def cleaning_finished(message: Message, state: FSMContext):
-    # Кнопка для перехода к расходникам
     supplies_button_kb = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="Заполнить расходники и ингредиенты")]],
         resize_keyboard=True,
@@ -626,7 +505,6 @@ async def cleaning_finished(message: Message, state: FSMContext):
         "Дальше заполним расходные материалы и ингредиенты.",
         reply_markup=supplies_button_kb,
     )
-
     await state.set_state(SuppliesFill.waiting_button)
 
 
@@ -637,7 +515,7 @@ async def cleaning_wrong(message: Message):
     )
 
 
-# --- РАСХОДНИКИ: НАЖАТИЕ КНОПКИ "ЗАПОЛНИТЬ..." ---
+# ========== РАСХОДНИКИ ==========
 
 
 @router.message(SuppliesFill.waiting_button, F.text == "Заполнить расходники и ингредиенты")
@@ -647,20 +525,13 @@ async def supplies_start(message: Message, state: FSMContext):
         "Затем выбери, что ты заполняешь:",
         reply_markup=get_supplies_keyboard(),
     )
-
-    # Инициализируем список введённых расходников в состоянии
     await state.update_data(supplies=[])
     await state.set_state(SuppliesFill.choosing_item)
 
 
 @router.message(SuppliesFill.waiting_button)
 async def supplies_start_wrong(message: Message):
-    await message.answer(
-        "Нажми, пожалуйста, кнопку «Заполнить расходники и ингредиенты»."
-    )
-
-
-# --- РАСХОДНИКИ: ВЫБОР ПОЗИЦИИ ---
+    await message.answer("Нажми, пожалуйста, кнопку «Заполнить расходники и ингредиенты».")
 
 
 @router.message(SuppliesFill.choosing_item, F.text.in_(SUPPLIES_ITEMS))
@@ -673,7 +544,6 @@ async def supplies_choose_item(message: Message, state: FSMContext):
         f"Укажи количество для «{item_name}» в {unit} (число).",
         reply_markup=ReplyKeyboardRemove(),
     )
-
     await state.set_state(SuppliesFill.entering_quantity)
 
 
@@ -682,18 +552,13 @@ async def supplies_choose_item_wrong(message: Message):
     await message.answer("Пожалуйста, выбери расходник из списка кнопок.")
 
 
-# --- РАСХОДНИКИ: ВВОД КОЛИЧЕСТВА ---
-
-
 @router.message(SuppliesFill.entering_quantity)
 async def supplies_enter_quantity(message: Message, state: FSMContext):
-    text = message.text.replace(",", ".").strip()
+    text = (message.text or "").replace(",", ".").strip()
     try:
         qty = float(text)
     except ValueError:
-        await message.answer(
-            "❌ Неверный формат. Введи число (например: 1000 или 500.5)"
-        )
+        await message.answer("❌ Неверный формат. Введи число (например: 1000 или 500.5)")
         return
 
     if qty < 0:
@@ -709,24 +574,10 @@ async def supplies_enter_quantity(message: Message, state: FSMContext):
     )
 
     await message.answer(
-        f"📝 Вы ввели:\n"
-        f"{item_name}: {qty}\n\n"
-        f"Подтвердить или изменить?",
+        f"📝 Вы ввели:\n{item_name}: {qty}\n\nПодтвердить или изменить?",
         reply_markup=get_confirm_cancel_keyboard(),
     )
     await state.set_state(SuppliesFill.confirm_quantity)
-
-
-def get_confirm_cancel_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [
-                KeyboardButton(text="✅ Подтвердить"),
-                KeyboardButton(text="❌ Отмена"),
-            ]
-        ],
-        resize_keyboard=True,
-    )
 
 
 @router.message(SuppliesFill.confirm_quantity, F.text == "✅ Подтвердить")
@@ -737,9 +588,7 @@ async def confirm_quantity(message: Message, state: FSMContext):
     supplies = data.get("supplies", [])
 
     supplies.append({"item": item_name, "qty": qty})
-    await state.update_data(
-        supplies=supplies, current_item=None, pending_item=None, pending_qty=None
-    )
+    await state.update_data(supplies=supplies, current_item=None, pending_item=None, pending_qty=None)
 
     await message.answer(
         f"✅ Сохранил: {item_name} — {qty}.\nВыбери, что делать дальше:",
@@ -751,7 +600,6 @@ async def confirm_quantity(message: Message, state: FSMContext):
 @router.message(SuppliesFill.confirm_quantity, F.text == "❌ Отмена")
 async def cancel_quantity(message: Message, state: FSMContext):
     await state.update_data(pending_item=None, pending_qty=None)
-
     await message.answer(
         "🔄 Отмено́. Выбери ингредиент заново или заверши заполнение:",
         reply_markup=get_supplies_keyboard(),
@@ -759,15 +607,9 @@ async def cancel_quantity(message: Message, state: FSMContext):
     await state.set_state(SuppliesFill.choosing_item)
 
 
-# --- РАСХОДНИКИ: РЕШЕНИЕ — ЕЩЁ ИЛИ ЗАВЕРШИТЬ ---
-
-
 @router.message(SuppliesFill.after_item, F.text == "Заполнить ещё")
 async def supplies_fill_more(message: Message, state: FSMContext):
-    await message.answer(
-        "Выбери следующий расходник:",
-        reply_markup=get_supplies_keyboard(),
-    )
+    await message.answer("Выбери следующий расходник:", reply_markup=get_supplies_keyboard())
     await state.set_state(SuppliesFill.choosing_item)
 
 
@@ -784,7 +626,7 @@ async def supplies_back(message: Message, state: FSMContext):
 async def supplies_finish(message: Message, state: FSMContext):
     data = await state.get_data()
     supplies: List[Dict[str, Any]] = data.get("supplies", [])
-    location_text = user_location.get(message.from_user.id, "неизвестная локация")
+    location_text = data.get("location") or user_location.get(message.from_user.id, "неизвестная локация")
 
     if not supplies:
         await message.answer(
@@ -801,8 +643,7 @@ async def supplies_finish(message: Message, state: FSMContext):
     text = "\n".join(lines)
 
     await message.answer(
-        text
-        + "\n\n✅ Заполнение завершено!\nТеперь сделаем фото-отчёт ПОСЛЕ обслуживания.",
+        text + "\n\n✅ Заполнение завершено!\nТеперь сделаем фото-отчёт ПОСЛЕ обслуживания.",
         reply_markup=ReplyKeyboardRemove(),
     )
     await state.update_data(location=location_text, supplies=supplies)
@@ -811,22 +652,103 @@ async def supplies_finish(message: Message, state: FSMContext):
     await state.set_state(AfterPhotos.point)
 
 
+# ========== ФОТО ПОСЛЕ ==========
+
+
+@router.message(AfterPhotos.point, F.photo)
+async def after_point_photo(message: Message, state: FSMContext):
+    tg_photo = message.photo[-1]
+    photo_id = tg_photo.file_id
+    photo_unique_id = tg_photo.file_unique_id
+
+    data = await state.get_data()
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
+
+    await state.update_data(
+        point_photo_after=photo_id,
+        point_photo_after_path=(await save_photo_locally(bot, photo_id, "after_point", location)) if bot else None,
+        main_photo_file_id=photo_id,
+        main_photo_unique_id=photo_unique_id,
+    )
+
+    await message.answer(
+        "✅ Принял общий вид локации ПОСЛЕ.\n"
+        "Шаг 2/2. Загрузите фото ВНУТРИ кофемашины ПОСЛЕ обслуживания."
+    )
+    await state.set_state(AfterPhotos.machine_inside)
+
+
 @router.message(AfterPhotos.point)
 async def after_point_photo_wrong(message: Message):
-    await message.answer("Отправьте общий вид локации ПОСЛЕ.")
+    await message.answer("Отправьте общий вид локации ПОСЛЕ обслуживания.")
 
 
-def get_fill_finish_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="✅ Подтвердить отчёт",
-                    callback_data="confirmreport",  # ← ДОЛЖНО БЫТЬ РОВНО "confirmreport"
-                )
-            ]
-        ]
+@router.message(AfterPhotos.machine_inside, F.photo)
+async def after_machine_inside_photo(message: Message, state: FSMContext):
+    photo_id = message.photo[-1].file_id
+    data = await state.get_data()
+    location = data.get("location") or user_location.get(message.from_user.id, "unknown")
+
+    await state.update_data(
+        machine_inside_photo_after=photo_id,
+        machine_inside_photo_after_path=(await save_photo_locally(bot, photo_id, "after_inside", location)) if bot else None,
     )
+
+    data = await state.get_data()
+    supplies = data.get("supplies", [])
+    location_text = data.get("location") or user_location.get(message.from_user.id, "неизвестно")
+
+    supplies_text = "\n".join([f" • {s['item']}: {s['qty']}" for s in supplies]) if supplies else " (не указаны)"
+
+    start_time = data.get("start_clean_time")
+    if start_time:
+        start_dt = datetime.strptime(start_time, "%d.%m.%Y %H:%M:%S")
+        duration_min = int((datetime.now() - start_dt).total_seconds() // 60)
+        duration_text = f"{duration_min} мин" if duration_min >= 0 else "—"
+    else:
+        duration_text = "—"
+
+    raw = {item["item"].lower(): item["qty"] for item in supplies}
+    all_items = [
+        "кофе",
+        "сухое молоко",
+        "шоколад",
+        "раф смесь",
+        "крышки",
+        "стаканы",
+        "размешиватели",
+        "сахар",
+        "вода",
+        "салфетки",
+        "влажные салфетки",
+        "держатели двойные",
+        "сиропы",
+    ]
+    suppliesdict = {name: float(raw.get(name, 0) or 0) for name in all_items}
+    costs = calc_supply_costs(suppliesdict)
+    total_cost = float(costs.get("всего", 0) or 0)
+
+    await message.answer(
+        "✅ Принял фото ВНУТРИ кофемашины ПОСЛЕ.\n"
+        "✅ Фото-отчёт ПОСЛЕ завершён!\n\n"
+        f"📍 Локация: {location_text}\n"
+        f"🕐 Время начала: {start_time or '—'}\n"
+        f"⏳ Длительность: {duration_text}\n"
+        f"💰 Затраты: {total_cost:.2f} ₽\n\n"
+        f"📦 Расходники:\n{supplies_text}\n\n"
+        "⬇️ Проверь данные и нажми кнопку, чтобы отправить отчёт.",
+        reply_markup=get_fill_finish_keyboard(),
+    )
+
+    await state.set_state(FinalReport.confirmation)
+
+
+@router.message(AfterPhotos.machine_inside)
+async def after_machine_inside_photo_wrong(message: Message):
+    await message.answer("Пожалуйста, отправьте фото ВНУТРИ кофемашины ПОСЛЕ обслуживания.")
+
+
+# ========== СОХРАНЕНИЕ ОТЧЁТА ==========
 
 
 @router.callback_query(F.data == "confirmreport")
@@ -846,30 +768,38 @@ async def save_report(callback: CallbackQuery, state: FSMContext):
         )
         logging.error(f"Missing photos in report: {missing}")
         return
+
     try:
         end_clean_time = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
         data["end_clean_time"] = end_clean_time
         user_id = callback.from_user.id
 
-        # Сохраняем и получаем report_id
         report_id = await save_to_database(data, callback.bot, ADMIN_CHAT_ID, user_id)
         if not report_id:
             await callback.answer("❌ Ошибка при сохранении отчёта", show_alert=True)
             return
 
-        # Отправляем админу сообщение с inline-кнопками оценки
         supplies_list = data.get("supplies", [])
-        supplies_text = "\n".join([f"  • {item['item']}: {item['qty']}" for item in supplies_list])
+        supplies_text = "\n".join([f" • {item['item']}: {item['qty']}" for item in supplies_list]) or " (не указаны)"
+
         message_text = (
             f"📋 <b>Новый отчёт для оценки чистоты:</b>\n\n"
-            f"📍 <b>Локация:</b> {data.get('location','')}\n"
+            f"📍 <b>Локация:</b> {data.get('location', '')}\n"
             f"🕐 <b>Время:</b> {datetime.now().strftime('%d.%m.%Y %H:%M')}\n\n"
             f"📦 <b>Расходники:</b>\n{supplies_text}\n\n"
-            f"⭐ Оцени чистоту после обслуживания (отправь оценку нажатием кнопки):"
+            f"⭐ Оцени чистоту после обслуживания (нажми кнопку):"
         )
-        await callback.bot.send_message(ADMIN_CHAT_ID, message_text, reply_markup=get_cleanliness_keyboard(report_id))
+        await callback.bot.send_message(
+            ADMIN_CHAT_ID,
+            message_text,
+            reply_markup=get_cleanliness_keyboard(report_id),
+        )
 
-        await callback.message.edit_text(f"✅ Отчёт успешно сохранен!\n📍 {data.get('location','')}\n⏳ Ожидаем оценку чистоты от администратора...")
+        await callback.message.edit_text(
+            f"✅ Отчёт успешно сохранен!\n"
+            f"📍 {data.get('location', '')}\n"
+            f"⏳ Ожидаем оценку чистоты от администратора..."
+        )
         await state.clear()
         await callback.answer("✅ Отчёт отправлен!")
     except Exception as e:
@@ -884,7 +814,6 @@ async def cmd_last_report(message: Message):
     user_id = message.from_user.id
     db = SessionLocal()
     try:
-        # последний отчёт этого пользователя по id
         report = (
             db.query(CleaningReport)
             .filter(CleaningReport.user_id == user_id)
@@ -896,14 +825,16 @@ async def cmd_last_report(message: Message):
             return
 
         supplies = report.supplies or []
-        supplies_lines = [f" • {item['item']}: {item['qty']}" for item in supplies]
+        supplies_lines = [f" • {item.get('item')}: {item.get('qty')}" for item in supplies]
         supplies_text = "\n".join(supplies_lines) if supplies_lines else " (не указаны)"
+
+        location_name = report.location.name if getattr(report, "location", None) else ""
 
         text = (
             f"📋 Твой последний отчёт #{report.id}:\n\n"
-            f"📍 Локация: {report.location}\n"
+            f"📍 Локация: {location_name}\n"
             f"⏱ Время: {report.start_time} - {report.end_time}\n"
-            f"💰 Затраты: {report.total_cost:.2f} ₽\n"
+            f"💰 Затраты: {float(report.total_cost or 0):.2f} ₽\n"
             f"⭐ Оценка чистоты: {report.cleanliness_rating or 'ещё нет'}\n\n"
             f"📦 Расходники:\n{supplies_text}"
         )
@@ -918,21 +849,26 @@ async def cmd_last_report(message: Message):
 @router.callback_query(F.data.startswith("rate:"))
 async def handle_rating(callback: CallbackQuery):
     try:
-        parts = callback.data.split(":")
+        parts = (callback.data or "").split(":")
         if len(parts) != 3:
             await callback.answer("Неверные данные", show_alert=True)
             return
+
         report_id = int(parts[1])
         score = int(parts[2])
+
         if score == 0:
             await callback.answer("Оценка отменена")
             await callback.message.edit_text("Оценка отменена администратором.")
             return
 
-        rating_map = {5: "⭐⭐⭐⭐⭐ Отлично", 4: "⭐⭐⭐⭐ Хорошо", 3: "⭐⭐⭐ Удовлетворительно"}
+        rating_map = {
+            5: "⭐⭐⭐⭐⭐ Отлично",
+            4: "⭐⭐⭐⭐ Хорошо",
+            3: "⭐⭐⭐ Удовлетворительно",
+        }
         rating_text = rating_map.get(score, f"{score} звёзд")
 
-        # Сохраняем в БД
         from database import set_cleanliness_rating, SessionLocal, CleaningReport
 
         ok = set_cleanliness_rating(report_id, rating_text)
@@ -940,7 +876,6 @@ async def handle_rating(callback: CallbackQuery):
             await callback.answer("Ошибка сохранения оценки", show_alert=True)
             return
 
-        # уведомляем админа и пользователя-отчёта
         await callback.answer("Оценка сохранена")
         await callback.message.edit_text(f"Отчёт #{report_id} оценён: {rating_text}")
 
@@ -949,11 +884,15 @@ async def handle_rating(callback: CallbackQuery):
             report = db.query(CleaningReport).filter(CleaningReport.id == report_id).first()
             if report and report.user_id:
                 try:
-                    await callback.bot.send_message(report.user_id, f"📣 Ваш отчёт #{report_id} оценён: {rating_text}")
+                    await callback.bot.send_message(
+                        report.user_id,
+                        f"📣 Ваш отчёт #{report_id} оценён: {rating_text}",
+                    )
                 except Exception:
                     pass
         finally:
             db.close()
+
     except Exception as e:
         logging.exception("Ошибка в обработке оценки", exc_info=e)
         await callback.answer("Ошибка при обработке оценки", show_alert=True)
@@ -967,11 +906,11 @@ async def global_cancel(message: Message, state: FSMContext):
 
 @router.message()
 async def debug_any(message: Message):
-    print(f"DEBUG ANY: {message.text} from {message.from_user.id}")
+    if os.getenv("DEBUG_BOT_ECHO", "0") != "1":
+        return
     await message.answer("DEBUG: я получил твое сообщение")
 
 
-# ===== СОХРАНЕНИЕ В БД (возвращаем report_id) =====
 async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, user_id: int):
     from database import save_cleaning_report
 
@@ -982,9 +921,19 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
 
     raw = {item["item"].lower(): item["qty"] for item in supplies}
     all_items = [
-        "кофе","сухое молоко","шоколад","раф смесь","крышки","стаканы",
-        "размешиватели","сахар","вода","салфетки","влажные салфетки",
-        "держатели двойные","сиропы",
+        "кофе",
+        "сухое молоко",
+        "шоколад",
+        "раф смесь",
+        "крышки",
+        "стаканы",
+        "размешиватели",
+        "сахар",
+        "вода",
+        "салфетки",
+        "влажные салфетки",
+        "держатели двойные",
+        "сиропы",
     ]
     suppliesdict = {name: float(raw.get(name, 0) or 0) for name in all_items}
     costs = calc_supply_costs(suppliesdict)
@@ -1003,7 +952,6 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         "machine_inside_before": data.get("machine_inside_photo"),
         "machine_inside_after": data.get("machine_inside_photo_after"),
         "cleanliness_rating": data.get("cleanliness_rating"),
-        # Основное фото отчёта из Telegram
         "photo_file_id": data.get("main_photo_file_id"),
         "photo_unique_id": data.get("main_photo_unique_id"),
     }
@@ -1018,9 +966,9 @@ async def save_to_database(data: Dict[str, Any], bot: Bot, admin_chat_id: int, u
         )
         await bot.send_message(admin_chat_id, message_text)
         return report_id
-    else:
-        await bot.send_message(admin_chat_id, "❌ Ошибка сохранения отчета в БД")
-        return None
+
+    await bot.send_message(admin_chat_id, "❌ Ошибка сохранения отчета в БД")
+    return None
 
 
 async def init_bot(external_bot: Bot):

@@ -47,7 +47,11 @@ from aiogram.enums import ParseMode
 from bot import dp, init_bot
 
 app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "change_me_in_env")
+
+_flask_secret = os.getenv("FLASK_SECRET_KEY")
+if not _flask_secret:
+    raise RuntimeError("FLASK_SECRET_KEY is not set")
+app.secret_key = _flask_secret
 
 init_db()
 
@@ -60,7 +64,11 @@ bot = Bot(
     default=DefaultBotProperties(parse_mode=ParseMode.HTML),
 )
 
-WEBHOOK_URL = "https://coffeebudybot.onrender.com/webhook"
+# Если нужно где-то использовать (например, в set_webhook.py), задавай через окружение
+WEBHOOK_URL = os.getenv("WEBHOOK_URL", "")
+
+# username бота для Telegram Login Widget (ВАЖНО: без "@")
+TG_BOT_USERNAME = (os.getenv("TG_BOT_USERNAME") or "").strip().lstrip("@")
 
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
@@ -144,6 +152,8 @@ def inject_user():
     return {
         "current_user": user,
         "current_role": user.role if user else None,
+        # чтобы login.html (и другие шаблоны) всегда видели переменную
+        "tg_bot_username": TG_BOT_USERNAME,
     }
 
 
@@ -161,7 +171,8 @@ def verify_telegram_auth(data: dict, bot_token: str) -> bool:
         secret_key, data_check_string.encode(), hashlib.sha256
     ).hexdigest()
 
-    return calculated_hash == received_hash
+    # constant-time compare
+    return hmac.compare_digest(calculated_hash, received_hash)
 
 
 @app.route("/auth/telegram", methods=["GET", "POST"])
@@ -247,7 +258,7 @@ def login():
         else:
             error = "Неверный логин или пароль"
 
-    return render_template("login.html", error=error)
+    return render_template("login.html", error=error, tg_bot_username=TG_BOT_USERNAME)
 
 
 @app.route("/logout")
@@ -257,26 +268,29 @@ def logout():
 
 
 @app.route("/debug_users", methods=["GET", "POST"])
+@admin_required
 def debug_users():
+    if os.getenv("ENABLE_DEBUG_USERS", "0") != "1":
+        abort(404)
+
     db = SessionLocal()
+    try:
+        if request.method == "POST":
+            user_id = request.form.get("user_id")
+            new_role = request.form.get("role")
 
-    if request.method == "POST":
-        user_id = request.form.get("user_id")
-        new_role = request.form.get("role")
-
-        if user_id and new_role in ("admin", "worker"):
-            try:
+            if user_id and new_role in ("admin", "worker"):
                 user = db.query(User).filter(User.id == int(user_id)).first()
                 if user:
                     user.role = new_role
                     db.commit()
-            except Exception as e:
-                db.rollback()
-                db.close()
-                return f"Error: {e}", 500
 
-    users = db.query(User).all()
-    db.close()
+        users = db.query(User).all()
+    except Exception as e:
+        db.rollback()
+        return f"Error: {e}", 500
+    finally:
+        db.close()
 
     rows = []
     for u in users:
@@ -324,6 +338,11 @@ def debug_users():
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
 
+@app.get("/health")
+def health():
+    return "ok", 200
+
+
 @app.route("/api/reports")
 @login_required
 def api_reports():
@@ -353,6 +372,7 @@ def api_reports():
 
 
 @app.route("/")
+@app.route("/dashboard")
 @admin_required
 def dashboard():
     db = SessionLocal()
@@ -638,7 +658,6 @@ def api_low_stock():
 # ==================== ФИНАНСОВЫЙ МОДУЛЬ ====================
 
 def _to_float_or_none(val):
-    """Безопасное приведение строки из формы к float, пустое -> None."""
     if val is None or val == "":
         return None
     try:
@@ -653,16 +672,20 @@ def finance():
     locations = get_all_locations()
     now = datetime.now()
 
-    year = int(request.args.get("year", now.year))
-    month = int(request.args.get("month", now.month))
+    # GET параметры (год/месяц) — приводим к int безопасно
+    year = request.args.get("year", default=now.year, type=int)
+    month = request.args.get("month", default=now.month, type=int)
 
-    location_id = request.args.get("location_id")
-    if location_id:
-        location_id = int(location_id)
-    elif locations:
-        location_id = locations[0].id
-    else:
-        location_id = None
+    if not month or month < 1 or month > 12:
+        month = now.month
+    if not year or year < 2000 or year > 2100:
+        year = now.year
+
+    # location_id читаем и из query, и из form (для POST сохранений)
+    location_id = request.values.get("location_id", type=int)
+
+    # Не автоподставляем первую локацию: пусть пользователь явно выбирает
+    selected_location_id = str(location_id) if location_id else ""
 
     month_start_date = datetime(year, month, 1).date()
     month_end_day = monthrange(year, month)[1]
@@ -671,86 +694,82 @@ def finance():
     daily_start_str = request.args.get("daily_start", "")
     daily_end_str = request.args.get("daily_end", "")
 
-    if daily_start_str:
-        daily_start_date = parse_date_str(daily_start_str)
-    else:
-        daily_start_date = month_start_date
-
-    if daily_end_str:
-        daily_end_date = parse_date_str(daily_end_str)
-    else:
-        daily_end_date = month_end_date
-
-    daily_start_dt = datetime.combine(daily_start_date, datetime.min.time())
-    daily_end_dt = datetime.combine(daily_end_date, datetime.max.time())
+    daily_start_date = parse_date_str(daily_start_str) if daily_start_str else month_start_date
+    daily_end_date = parse_date_str(daily_end_str) if daily_end_str else month_end_date
 
     message = None
     error = None
 
-    if request.method == "POST" and location_id:
-        action = request.form.get("action")
+    if request.method == "POST":
+        if not location_id:
+            error = "Не выбрана локация"
+        else:
+            action = request.form.get("action")
 
-        if action == "save_daily_sales":
-            date_str = request.form.get("date")
-            revenue_total = float(request.form.get("revenue_total") or 0)
-            revenue_cash = float(request.form.get("revenue_cash") or 0)
-            revenue_card = float(request.form.get("revenue_card") or 0)
-            checks_count = int(request.form.get("checks_count") or 0)
+            if action == "save_daily_sales":
+                date_str = request.form.get("date")
+                revenue_total = float(request.form.get("revenue_total") or 0)
+                revenue_cash = float(request.form.get("revenue_cash") or 0)
+                revenue_card = float(request.form.get("revenue_card") or 0)
+                checks_count = int(request.form.get("checks_count") or 0)
 
-            try:
-                date_obj = datetime.strptime(date_str, "%Y-%m-%d")
-                ok = create_or_update_daily_sales(
+                try:
+                    date_obj = datetime.strptime(date_str, "%Y-%m-%d")
+                    ok = create_or_update_daily_sales(
+                        location_id=location_id,
+                        date=date_obj,
+                        revenue_total=revenue_total,
+                        revenue_cash=revenue_cash,
+                        revenue_card=revenue_card,
+                        checks_count=checks_count,
+                    )
+                    message = "Дневная выручка сохранена" if ok else "Ошибка при сохранении дневной выручки"
+                except Exception as e:
+                    error = f"Неверный формат даты: {e}"
+
+            elif action == "save_monthly_costs":
+                rent = _to_float_or_none(request.form.get("rent"))
+                payroll = _to_float_or_none(request.form.get("payroll"))
+                logistics = _to_float_or_none(request.form.get("logistics"))
+                other = _to_float_or_none(request.form.get("other"))
+
+                sbp_manual = _to_float_or_none(request.form.get("sbp_commission_manual"))
+                terminal_manual = _to_float_or_none(request.form.get("terminal_commission_manual"))
+                vendista_service_manual = _to_float_or_none(request.form.get("vendista_service_manual"))
+                taxes = _to_float_or_none(request.form.get("taxes"))
+
+                ok = create_or_update_monthly_fixed_costs(
                     location_id=location_id,
-                    date=date_obj,
-                    revenue_total=revenue_total,
-                    revenue_cash=revenue_cash,
-                    revenue_card=revenue_card,
-                    checks_count=checks_count,
+                    year=year,
+                    month=month,
+                    rent=rent,
+                    payroll=payroll,
+                    logistics=logistics,
+                    sbp_commission_manual=sbp_manual,
+                    terminal_commission_manual=terminal_manual,
+                    vendista_service_manual=vendista_service_manual,
+                    taxes=taxes,
+                    other=other,
                 )
-                if ok:
-                    message = "Дневная выручка сохранена"
-                else:
-                    error = "Ошибка при сохранении дневной выручки"
-            except Exception as e:
-                error = f"Неверный формат даты: {e}"
+                message = "Постоянные расходы за месяц сохранены" if ok else "Ошибка при сохранении постоянных расходов"
 
-        if action == "save_monthly_costs":
-            rent = _to_float_or_none(request.form.get("rent"))
-            payroll = _to_float_or_none(request.form.get("payroll"))
-            logistics = _to_float_or_none(request.form.get("logistics"))
-            other = _to_float_or_none(request.form.get("other"))
-
-            sbp_manual = _to_float_or_none(request.form.get("sbp_commission_manual"))
-            terminal_manual = _to_float_or_none(request.form.get("terminal_commission_manual"))
-            vendista_service_manual = _to_float_or_none(request.form.get("vendista_service_manual"))
-            taxes = _to_float_or_none(request.form.get("taxes"))
-
-            ok = create_or_update_monthly_fixed_costs(
-                location_id=location_id,
-                year=year,
-                month=month,
-                rent=rent,
-                payroll=payroll,
-                logistics=logistics,
-                sbp_commission_manual=sbp_manual,
-                terminal_commission_manual=terminal_manual,
-                vendista_service_manual=vendista_service_manual,
-                taxes=taxes,
-                other=other,
-            )
-            if ok:
-                message = "Постоянные расходы за месяц сохранены"
-            else:
-                error = "Ошибка при сохранении постоянных расходов"
-
+    # Месячная сводка (внутри может быть подтяжка Vendista)
     finance_summary = None
     if location_id:
-        finance_summary = get_monthly_finance_summary(location_id, year, month)
+        try:
+            finance_summary = get_monthly_finance_summary(location_id, year, month)
+        except Exception as e:
+            error = error or f"Ошибка расчёта финансов: {e}"
+            finance_summary = None
 
+    # Daily report: возвращаем всегда (даже нули), чтобы шаблон мог показать блоки
     daily_report = None
     if location_id:
         db = SessionLocal()
         try:
+            start_iso = daily_start_date.isoformat()
+            end_iso = daily_end_date.isoformat()
+
             totals = (
                 db.query(
                     func.coalesce(func.sum(DailySales.revenue_total), 0).label("total"),
@@ -759,18 +778,18 @@ def finance():
                     func.coalesce(func.sum(DailySales.checks_count), 0).label("checks"),
                 )
                 .filter(DailySales.location_id == location_id)
-                .filter(DailySales.date >= daily_start_dt)
-                .filter(DailySales.date <= daily_end_dt)
+                # func.date(...) работает и если в колонке DATE, и если DATETIME в SQLite
+                .filter(func.date(DailySales.date) >= start_iso)
+                .filter(func.date(DailySales.date) <= end_iso)
                 .one()
             )
 
-            if totals.total or totals.cash or totals.card or totals.checks:
-                daily_report = {
-                    "total": totals.total or 0,
-                    "cash": totals.cash or 0,
-                    "card": totals.card or 0,
-                    "checks": int(totals.checks or 0),
-                }
+            daily_report = {
+                "total": float(totals.total or 0),
+                "cash": float(totals.cash or 0),
+                "card": float(totals.card or 0),
+                "checks": int(totals.checks or 0),
+            }
         finally:
             db.close()
 
@@ -778,6 +797,7 @@ def finance():
         "finance.html",
         locations=locations,
         current_location_id=location_id,
+        selected_location_id=selected_location_id,  # строка для корректного selected в шаблоне
         year=year,
         month=month,
         finance=finance_summary,
@@ -810,4 +830,7 @@ def telegram_webhook():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("DEBUG", "0") == "1"
+    app.run(host=host, port=port, debug=debug)

@@ -3,61 +3,57 @@
 {% block title %}Вход{% endblock %}
 
 {% block content %}
-<div class="container-dashboard">
-  <div class="header-card" style="max-width:420px; margin:40px auto;">
-    <div class="header-title" style="justify-content:center; font-size:22px;">
-      🔐 Вход в дашборд
+<div class="container" style="max-width: 520px; padding-top: 28px;">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <h4 class="mb-1">CoffeeBuddy Admin</h4>
+      <div class="text-muted mb-3" style="font-size: 14px;">
+        Вход в панель управления
+      </div>
+
+      {% if error %}
+        <div class="alert alert-danger py-2">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('login', next=request.args.get('next')) }}">
+        <div class="mb-2">
+          <label class="form-label mb-1">Логин</label>
+          <input class="form-control" name="username" autocomplete="username" required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label mb-1">Пароль</label>
+          <input class="form-control" type="password" name="password" autocomplete="current-password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100">
+          Войти
+        </button>
+      </form>
+
+      <hr class="my-4">
+
+      <div class="text-muted mb-2" style="font-size: 14px;">
+        Или войти через Telegram (только админы):
+      </div>
+
+      {% if tg_bot_username is defined and tg_bot_username %}
+        <div>
+          <script async
+            src="https://telegram.org/js/telegram-widget.js?22"
+            data-telegram-login="{{ tg_bot_username }}"
+            data-size="large"
+            data-radius="10"
+            data-auth-url="{{ url_for('telegram_auth', next=request.args.get('next') or url_for('dashboard'), _external=True) }}"
+            data-request-access="write">
+          </script>
+        </div>
+      {% else %}
+        <div class="alert alert-warning py-2 mb-0" style="font-size: 13px;">
+          Telegram Login Widget отключён: не передан <code>tg_bot_username</code> в шаблон.
+        </div>
+      {% endif %}
     </div>
-    <p class="header-subtitle" style="text-align:center; margin-bottom:16px;">
-      Войдите с помощью логина и пароля или через Telegram.
-    </p>
-
-    {% if error %}
-      <div class="alert alert-danger" role="alert" style="font-size:13px; padding:8px 10px;">
-        {{ error }}
-      </div>
-    {% endif %}
-
-    <div style="text-align:center; margin-bottom:16px;">
-      <script async src="https://telegram.org/js/telegram-widget.js?22"
-              data-telegram-login="coffeebudybot"
-              data-size="large"
-              data-userpic="false"
-              data-radius="12"
-              data-request-access="write"
-              data-auth-url="{{ url_for('telegram_auth', _external=True) }}">
-      </script>
-    </div>
-
-    <hr style="margin:12px 0 16px 0;">
-
-    <form method="post" style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
-      <div>
-        <label for="username" style="font-size:13px; margin-bottom:4px; display:block;">Логин</label>
-        <input type="text"
-               id="username"
-               name="username"
-               class="form-control"
-               required
-               autofocus
-               style="border-radius:10px; border:1px solid #e0d0b5; padding:8px 10px; font-size:13px;">
-      </div>
-
-      <div>
-        <label for="password" style="font-size:13px; margin-bottom:4px; display:block;">Пароль</label>
-        <input type="password"
-               id="password"
-               name="password"
-               class="form-control"
-               required
-               style="border-radius:10px; border:1px solid #e0d0b5; padding:8px 10px; font-size:13px;">
-      </div>
-
-      <button type="submit"
-              style="margin-top:6px; border:none; border-radius:999px; background:#6b4028; color:#fff; padding:8px 14px; font-size:14px; cursor:pointer; width:100%;">
-        Войти
-      </button>
-    </form>
   </div>
 </div>
 {% endblock %}
