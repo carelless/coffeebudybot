@@ -2,7 +2,9 @@ from datetime import datetime
 from typing import List, Dict, Optional
 from collections import defaultdict
 import logging
+
 from sqlalchemy.orm import joinedload
+from sqlalchemy import func
 
 from models import (
     SessionLocal,
@@ -18,7 +20,6 @@ logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %
 
 
 # ==================== СТАРЫЕ ФУНКЦИИ (ОТЧЁТЫ / ЛОКАЦИИ) ====================
-
 
 def save_cleaning_report(data: Dict) -> Optional[int]:
     """Сохранить отчет об уборке в БД и списать расходники со склада"""
@@ -53,7 +54,6 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
             supply_costs=data.get("supply_costs"),
             total_cost=float(data.get("total_cost") or 0.0),
             cleanliness_rating=data.get("cleanliness_rating"),
-            # новые поля для главного фото отчёта (ПОСЛЕ, общий вид)
             photo_file_id=data.get("photo_file_id"),
             photo_unique_id=data.get("photo_unique_id"),
         )
@@ -93,7 +93,7 @@ def save_cleaning_report(data: Dict) -> Optional[int]:
                         min_global_stock=0.0,
                     )
                     db.add(item)
-                    db.flush()  # получаем item.id без отдельного коммита
+                    db.flush()
                     logging.info(f"Создан новый InventoryItem: {item_name_norm} (id={item.id})")
 
                 # списываем со склада по локации: current_stock -= qty
@@ -274,7 +274,6 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
                         continue
                     monthly_costs[month][item_name] += float(cost or 0)
 
-        # конвертируем вложенные defaultdict в обычные dict
         monthly_quantities = {m: dict(items) for m, items in monthly_quantities.items()}
         monthly_costs = {m: dict(items) for m, items in monthly_costs.items()}
 
@@ -294,7 +293,6 @@ def get_monthly_supplies_by_location(location_name: str, year: Optional[int] = N
 
 # ==================== НОВЫЕ ФУНКЦИИ (ФИНАНСЫ) ====================
 
-
 def create_or_update_daily_sales(
     location_id: int,
     date: datetime,
@@ -309,7 +307,6 @@ def create_or_update_daily_sales(
     """
     db = SessionLocal()
     try:
-        # нормализуем дату до начала дня
         day_start = datetime(date.year, date.month, date.day)
 
         sales = (
@@ -382,16 +379,22 @@ def create_or_update_monthly_fixed_costs(
     location_id: int,
     year: int,
     month: int,
-    rent: float = 0.0,
-    payroll: float = 0.0,
-    logistics: float = 0.0,
-    sbp_commission: float = 0.0,
-    terminal_commission: float = 0.0,
-    taxes: float = 0.0,
-    other: float = 0.0,
+    rent: Optional[float] = None,
+    payroll: Optional[float] = None,
+    logistics: Optional[float] = None,
+    sbp_commission_manual: Optional[float] = None,
+    terminal_commission_manual: Optional[float] = None,
+    vendista_service_manual: Optional[float] = None,
+    taxes: Optional[float] = None,
+    other: Optional[float] = None,
 ) -> bool:
     """
     Создать или обновить постоянные расходы за месяц по локации.
+
+    Логика:
+    - rent, payroll, logistics, taxes, other — ручные значения, сохраняем в *_manual;
+    - sbp_commission_manual, terminal_commission_manual, vendista_service_manual —
+      отдельные ручные оверрайды комиссий и обслуживания Vendista.
     """
     db = SessionLocal()
     try:
@@ -413,13 +416,25 @@ def create_or_update_monthly_fixed_costs(
             )
             db.add(costs)
 
-        costs.rent = float(rent)
-        costs.payroll = float(payroll)
-        costs.logistics = float(logistics)
-        costs.sbp_commission = float(sbp_commission)
-        costs.terminal_commission = float(terminal_commission)
-        costs.taxes = float(taxes)
-        costs.other = float(other)
+        # Базовые ручные поля: если передано значение, кладём в *_manual
+        if rent is not None:
+            costs.rent_manual = float(rent)
+        if payroll is not None:
+            costs.payroll_manual = float(payroll)
+        if logistics is not None:
+            costs.logistics_manual = float(logistics)
+        if taxes is not None:
+            costs.taxes_manual = float(taxes)
+        if other is not None:
+            costs.other_manual = float(other)
+
+        # Комиссии/обслуживание Vendista ручные
+        if sbp_commission_manual is not None:
+            costs.sbp_commission_manual = float(sbp_commission_manual)
+        if terminal_commission_manual is not None:
+            costs.terminal_commission_manual = float(terminal_commission_manual)
+        if vendista_service_manual is not None:
+            costs.vendista_service_manual = float(vendista_service_manual)
 
         db.commit()
         return True
@@ -431,9 +446,22 @@ def create_or_update_monthly_fixed_costs(
         db.close()
 
 
+def _get_fixed_value(base: Optional[float], manual: Optional[float]) -> float:
+    """
+    Если есть ручное значение, используем его, иначе — базовое.
+    """
+    if manual is not None:
+        return float(manual)
+    return float(base or 0.0)
+
+
 def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str, float]:
     """
     Получить словарь с постоянными расходами за месяц по локации.
+
+    Возвращает уже «эффективные» значения:
+    - если задан *_manual — берём его;
+    - иначе используем базовые поля rent/payroll/logistics/...
     """
     db = SessionLocal()
     try:
@@ -453,18 +481,29 @@ def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str
                 "logistics": 0.0,
                 "sbp_commission": 0.0,
                 "terminal_commission": 0.0,
+                "vendista_service": 0.0,
                 "taxes": 0.0,
                 "other": 0.0,
             }
 
+        rent_eff = _get_fixed_value(getattr(costs, "rent", 0.0), getattr(costs, "rent_manual", None))
+        payroll_eff = _get_fixed_value(getattr(costs, "payroll", 0.0), getattr(costs, "payroll_manual", None))
+        logistics_eff = _get_fixed_value(getattr(costs, "logistics", 0.0), getattr(costs, "logistics_manual", None))
+        sbp_eff = _get_fixed_value(getattr(costs, "sbp_commission", 0.0), getattr(costs, "sbp_commission_manual", None))
+        terminal_eff = _get_fixed_value(getattr(costs, "terminal_commission", 0.0), getattr(costs, "terminal_commission_manual", None))
+        vendista_service_eff = _get_fixed_value(getattr(costs, "vendista_service", 0.0), getattr(costs, "vendista_service_manual", None))
+        taxes_eff = _get_fixed_value(getattr(costs, "taxes", 0.0), getattr(costs, "taxes_manual", None))
+        other_eff = _get_fixed_value(getattr(costs, "other", 0.0), getattr(costs, "other_manual", None))
+
         return {
-            "rent": float(costs.rent or 0.0),
-            "payroll": float(costs.payroll or 0.0),
-            "logistics": float(costs.logistics or 0.0),
-            "sbp_commission": float(costs.sbp_commission or 0.0),
-            "terminal_commission": float(costs.terminal_commission or 0.0),
-            "taxes": float(costs.taxes or 0.0),
-            "other": float(costs.other or 0.0),
+            "rent": float(rent_eff),
+            "payroll": float(payroll_eff),
+            "logistics": float(logistics_eff),
+            "sbp_commission": float(sbp_eff),
+            "terminal_commission": float(terminal_eff),
+            "vendista_service": float(vendista_service_eff),
+            "taxes": float(taxes_eff),
+            "other": float(other_eff),
         }
     except Exception as e:
         print(f"❌ Ошибка get_monthly_fixed_costs: {e}")
@@ -474,6 +513,7 @@ def get_monthly_fixed_costs(location_id: int, year: int, month: int) -> Dict[str
             "logistics": 0.0,
             "sbp_commission": 0.0,
             "terminal_commission": 0.0,
+            "vendista_service": 0.0,
             "taxes": 0.0,
             "other": 0.0,
         }
@@ -520,8 +560,11 @@ def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict
     - себестоимость (COGS)
     - валовая прибыль
     - постоянные расходы (по категориям и суммарно)
+    - комиссии (Сбер, Vendista, обслуживание Vendista)
+    - налог ИП
     - чистая прибыль
     """
+    # 1) Базовые вещи
     revenue = get_monthly_revenue(location_id, year, month)
     cogs = get_monthly_cogs(location_id, year, month)
     gross_profit = revenue - cogs
@@ -529,7 +572,63 @@ def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict
     fixed = get_monthly_fixed_costs(location_id, year, month)
     fixed_total = sum(fixed.values())
 
-    net_profit = gross_profit - fixed_total
+    # 2) Суммы по безналу и общей выручке за месяц
+    db = SessionLocal()
+    try:
+        month_start = datetime(year, month, 1)
+        if month == 12:
+            month_end = datetime(year + 1, 1, 1)
+        else:
+            month_end = datetime(year, month + 1, 1)
+
+        totals = (
+            db.query(
+                func.coalesce(func.sum(DailySales.revenue_total), 0).label("total"),
+                func.coalesce(func.sum(DailySales.revenue_card), 0).label("card"),
+                func.coalesce(func.sum(DailySales.revenue_cash), 0).label("cash"),
+                func.coalesce(func.sum(DailySales.checks_count), 0).label("checks"),
+            )
+            .filter(DailySales.location_id == location_id)
+            .filter(DailySales.date >= month_start)
+            .filter(DailySales.date < month_end)
+            .one()
+        )
+
+        total_revenue_sum = float(totals.total or 0.0)
+        total_card_sum = float(totals.card or 0.0)
+    finally:
+        db.close()
+
+    # 3) Комиссии и налог — автоформула
+    sbp_commission_calc = 0.024 * total_card_sum          # Сбер 2.4% с безнала
+    vendista_commission_calc = 0.001 * total_card_sum     # Vendista 0.1% с безнала
+    tax_calc = 0.10 * total_revenue_sum                   # Налог ИП 10% с выручки
+
+    # Обслуживание Vendista: 70 ₽ * 6 терминалов (общий фикс)
+    terminals_count = 6
+    vendista_service_total_calc = 70.0 * terminals_count
+
+    # Ставка на одну локацию (по умолчанию 70 ₽) или ручное значение
+    vendista_service_per_location = fixed.get("vendista_service", 0.0)
+    if vendista_service_per_location == 0.0:
+        vendista_service_per_location = vendista_service_total_calc / terminals_count
+
+    # Суммарные комиссии и налог (по автоформуле, без Vendista‑сервиса: он уже в fixed)
+    commissions_total = (
+        sbp_commission_calc
+        + vendista_commission_calc
+        + tax_calc
+    )
+
+    # Все расходы: себестоимость + фиксированные (аренда/ФОТ/логистика/прочие + vendista_service_per_location)
+    # + комиссии/налоги
+    total_expenses = (
+        cogs
+        + fixed_total
+        + commissions_total
+    )
+
+    net_profit_full = revenue - total_expenses
 
     return {
         "location_id": location_id,
@@ -540,15 +639,25 @@ def get_monthly_finance_summary(location_id: int, year: int, month: int) -> Dict
         "gross_profit": round(gross_profit, 2),
         "fixed_costs": {k: round(v, 2) for k, v in fixed.items()},
         "fixed_total": round(fixed_total, 2),
-        "net_profit": round(net_profit, 2),
+        "net_profit": round(gross_profit - fixed_total, 2),
+        "net_profit_full": round(net_profit_full, 2),
+        "total_expenses": round(total_expenses, 2),
+        "commissions": {
+            "sbp_calc": round(sbp_commission_calc, 2),
+            "vendista_commission_calc": round(vendista_commission_calc, 2),
+            "vendista_service_total_calc": round(vendista_service_total_calc, 2),
+            "vendista_service_per_location": round(vendista_service_per_location, 2),
+            "tax_calc": round(tax_calc, 2),
+            "total": round(commissions_total, 2),
+        },
+        "payments": {
+            "total_revenue": round(total_revenue_sum, 2),
+            "card": round(total_card_sum, 2),
+        },
     }
 
 
 # ==================== НОВЫЕ ФУНКЦИИ (СКЛАД) ====================
-
-
-# ---- InventoryItem (общий склад) ----
-
 
 def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
     db = SessionLocal()
@@ -562,7 +671,7 @@ def get_inventory_item_by_id(item_id: int) -> Optional[InventoryItem]:
 
 
 def get_inventory_item_by_name(name: str) -> Optional[InventoryItem]:
-    """Поиск номенклатуры по имени (без нормализации, т.к. в БД хранится уже нормализованное имя/чистое имя)"""
+    """Поиск номенклатуры по имени (без нормализации)"""
     db = SessionLocal()
     try:
         return db.query(InventoryItem).filter(InventoryItem.name == name).first()
@@ -665,7 +774,6 @@ def delete_inventory_item(item_id: int) -> bool:
 
 # ---- LocationStock (остатки по точкам) ----
 
-
 def get_location_stock(location_id: int, item_id: int) -> Optional[LocationStock]:
     """Получить остаток конкретного товара на конкретной локации"""
     db = SessionLocal()
@@ -691,7 +799,7 @@ def list_location_stocks_by_location(location_id: int) -> List[LocationStock]:
     try:
         return (
             db.query(LocationStock)
-            .options(joinedload(LocationStock.item))  # чтобы в шаблоне сразу был item.name
+            .options(joinedload(LocationStock.item))
             .filter(LocationStock.location_id == location_id)
             .order_by(LocationStock.item_id)
             .all()
@@ -786,7 +894,6 @@ def adjust_location_stock(
         )
 
         if not stock:
-            # если записи нет — создаём с текущим остатком = delta
             stock = LocationStock(
                 location_id=location_id,
                 item_id=item_id,
@@ -808,7 +915,6 @@ def adjust_location_stock(
 
 # ---- Агрегированные выборки для дашборда / алертов ----
 
-
 def get_inventory_dashboard_data() -> Dict[str, Dict]:
     """
     Агрегированные данные для страницы /inventory:
@@ -827,7 +933,6 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
             .all()
         )
 
-        # индексируем остатки по item_id
         stocks_by_item: Dict[int, List[LocationStock]] = defaultdict(list)
         for s in stocks:
             stocks_by_item[s.item_id].append(s)
@@ -838,7 +943,6 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
             item_stocks = stocks_by_item.get(item.id, [])
             total_by_locations = sum(float(s.current_stock or 0) for s in item_stocks)
 
-            # total_global трактуем как "центральный склад"
             total_global = float(item.global_stock or 0)
 
             locations_data = []
@@ -883,15 +987,6 @@ def get_inventory_dashboard_data() -> Dict[str, Dict]:
 def get_low_stock_alerts() -> List[Dict]:
     """
     Вернуть список алертов по складу для API/бота.
-    Каждый элемент:
-    {
-      "item_name": ...,
-      "unit": ...,
-      "global_stock": ...,
-      "min_global_stock": ...,
-      "below_global": True/False,
-      "locations": [ {location_name, current_stock, min_location_stock}, ... ]
-    }
     """
     data = get_inventory_dashboard_data()
     alerts: List[Dict] = []
@@ -915,7 +1010,6 @@ def get_low_stock_alerts() -> List[Dict]:
 
 
 # ---- Пресеты категорий и позиций для склада ----
-
 
 PRESET_CATEGORIES: List[Dict] = [
     {

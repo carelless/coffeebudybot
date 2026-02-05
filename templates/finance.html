@@ -1,267 +1,232 @@
 {% extends "base.html" %}
-
-{% block title %}Finance · CoffeeBuddy Admin{% endblock %}
+{% block title %}Финансы · CoffeeBuddy Admin{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h2 class="mb-0">Финансы</h2>
-            <small class="text-muted">Прибыль по локациям с учётом себестоимости и постоянных расходов</small>
-        </div>
-        <div class="text-end d-none d-md-block">
-            <small class="text-muted">Сегодня: {{ currentdate }}</small>
-        </div>
-    </div>
+<h1>Финансы</h1>
 
-    <!-- Фильтры периода и локации -->
-    <div class="card mb-3">
-        <div class="card-body py-2">
-            <form class="row g-2 align-items-end" method="get" action="{{ url_for('finance') }}">
-                <div class="col-md-4 col-sm-6">
-                    <label for="location_id" class="form-label form-label-sm mb-1">Локация</label>
-                    <select id="location_id" name="location_id" class="form-select form-select-sm">
-                        {% for loc in locations %}
-                            <option value="{{ loc.id }}" {% if loc.id == current_location_id %}selected{% endif %}>
-                                {{ loc.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-2 col-sm-3">
-                    <label for="year" class="form-label form-label-sm mb-1">Год</label>
-                    <input type="number" class="form-control form-control-sm" id="year" name="year" value="{{ year }}">
-                </div>
-                <div class="col-md-2 col-sm-3">
-                    <label for="month" class="form-label form-label-sm mb-1">Месяц</label>
-                    <input type="number" class="form-control form-control-sm" id="month" name="month"
-                           value="{{ month }}" min="1" max="12">
-                </div>
-                <div class="col-md-2 col-sm-4 mt-2 mt-md-0">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Показать</button>
-                </div>
-            </form>
-        </div>
-    </div>
+<form method="get" class="form-inline mb-3">
+    <label for="location_id">Локация:</label>
+    <select name="location_id" id="location_id" class="form-control mx-2">
+        {% for loc in locations %}
+            <option value="{{ loc.id }}"
+                    {% if loc.id == current_location_id %}selected{% endif %}>
+                {{ loc.name }}
+            </option>
+        {% endfor %}
+    </select>
 
-    {% if message %}
-        <div class="alert alert-success py-2 mb-2">{{ message }}</div>
-    {% endif %}
-    {% if error %}
-        <div class="alert alert-danger py-2 mb-2">{{ error }}</div>
-    {% endif %}
+    <label for="year">Год:</label>
+    <input type="number" name="year" id="year" class="form-control mx-2"
+           value="{{ year }}">
 
-    {% if finance %}
-    <!-- Сводка по прибыли -->
-    <div class="row g-3 mb-3">
-        <div class="col-md-3 col-sm-6">
-            <div class="card stat-card h-100">
-                <div class="card-body py-2">
-                    <div class="text-muted small mb-1">Выручка</div>
-                    <div class="fs-5 fw-semibold">{{ finance.revenue | round(2) }} ₽</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="card stat-card h-100">
-                <div class="card-body py-2">
-                    <div class="text-muted small mb-1">Себестоимость (COGS)</div>
-                    <div class="fs-5 fw-semibold">{{ finance.cogs | round(2) }} ₽</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="card stat-card h-100">
-                <div class="card-body py-2">
-                    <div class="text-muted small mb-1">Валовая прибыль</div>
-                    <div class="fs-5 fw-semibold">{{ finance.gross_profit | round(2) }} ₽</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="card stat-card h-100">
-                <div class="card-body py-2">
-                    <div class="text-muted small mb-1">Чистая прибыль</div>
-                    <div class="fs-5 fw-semibold {% if finance.net_profit < 0 %}text-danger{% endif %}">
-                        {{ finance.net_profit | round(2) }} ₽
-                    </div>
-                </div>
+    <label for="month">Месяц:</label>
+    <select name="month" id="month" class="form-control mx-2">
+        {% for m in range(1, 13) %}
+            <option value="{{ m }}" {% if m == month %}selected{% endif %}>
+                {{ m }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <button type="submit" class="btn btn-primary">Показать месяц</button>
+</form>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+{% if message %}
+<div class="alert alert-success">{{ message }}</div>
+{% endif %}
+
+{% if finance %}
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-success mb-3">
+            <div class="card-header">Выручка за месяц</div>
+            <div class="card-body">
+                <h4 class="card-title">{{ finance.revenue|round(2) }} ₽</h4>
+                <p class="card-text text-muted">
+                    По данным Vendista (DailySales)
+                </p>
             </div>
         </div>
     </div>
-    {% endif %}
 
-    <div class="row g-3">
-        <!-- Левая колонка: детализация постоянных расходов -->
-        <div class="col-lg-6">
-            <div class="card h-100">
-                <div class="card-header py-2">
-                    <span class="fw-semibold">Постоянные расходы за месяц</span>
-                </div>
-                <div class="card-body p-3">
-                    {% if finance %}
-                        {% set f = finance.fixed_costs %}
-                        <table class="table table-sm align-middle mb-0">
-                            <tbody>
-                            <tr>
-                                <td>Аренда</td>
-                                <td class="text-end">{{ f.rent | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>ФОТ</td>
-                                <td class="text-end">{{ f.payroll | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>Логистика</td>
-                                <td class="text-end">{{ f.logistics | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>Комиссия Сбер</td>
-                                <td class="text-end">{{ f.sbp_commission | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>Комиссия терминал</td>
-                                <td class="text-end">{{ f.terminal_commission | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>Налоги</td>
-                                <td class="text-end">{{ f.taxes | round(2) }} ₽</td>
-                            </tr>
-                            <tr>
-                                <td>Прочие</td>
-                                <td class="text-end">{{ f.other | round(2) }} ₽</td>
-                            </tr>
-                            <tr class="table-light fw-semibold">
-                                <td>Итого постоянные</td>
-                                <td class="text-end">{{ finance.fixed_total | round(2) }} ₽</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    {% else %}
-                        <p class="text-muted mb-0">Пока нет данных по постоянным расходам за выбранный месяц.</p>
-                    {% endif %}
-                </div>
+    <div class="col-md-3">
+        <div class="card border-warning mb-3">
+            <div class="card-header">Себестоимость (COGS)</div>
+            <div class="card-body">
+                <h4 class="card-title">{{ finance.cogs|round(2) }} ₽</h4>
+                <p class="card-text text-muted">
+                    По отчётам уборки (расходники)
+                </p>
             </div>
         </div>
+    </div>
 
-        <!-- Правая колонка: формы -->
-        <div class="col-lg-6">
-            <div class="row g-3">
-                <!-- Дневная выручка -->
-                <div class="col-12">
-                    <div class="card h-100">
-                        <div class="card-header py-2">
-                            <span class="fw-semibold">Дневная выручка</span>
-                            <small class="text-muted ms-1">(ручной ввод из Vendista)</small>
-                        </div>
-                        <div class="card-body p-3">
-                            <form method="post" action="{{ url_for('finance', location_id=current_location_id, year=year, month=month) }}" class="small">
-                                <input type="hidden" name="action" value="save_daily_sales">
-                                <div class="row g-2">
-                                    <div class="col-md-4">
-                                        <label class="form-label form-label-sm mb-1">Дата смены</label>
-                                        <input type="date" name="date" class="form-control form-control-sm"
-                                               value="{{ year }}-{{ '%02d'|format(month) }}-{{ '%02d'|format(1) }}">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label form-label-sm mb-1">Выручка, всего ₽</label>
-                                        <input type="number" step="0.01" name="revenue_total"
-                                               class="form-control form-control-sm">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label form-label-sm mb-1">Наличные ₽</label>
-                                        <input type="number" step="0.01" name="revenue_cash"
-                                               class="form-control form-control-sm">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label form-label-sm mb-1">Безнал ₽</label>
-                                        <input type="number" step="0.01" name="revenue_card"
-                                               class="form-control form-control-sm">
-                                    </div>
-                                </div>
-                                <div class="row g-2 mt-2">
-                                    <div class="col-md-3">
-                                        <label class="form-label form-label-sm mb-1">Кол-во чеков</label>
-                                        <input type="number" name="checks_count"
-                                               class="form-control form-control-sm">
-                                    </div>
-                                    <div class="col-md-9 d-flex align-items-end justify-content-end mt-2 mt-md-0">
-                                        <button type="submit" class="btn btn-primary btn-sm">
-                                            Сохранить выручку
-                                        </button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+    <div class="col-md-3">
+        <div class="card border-info mb-3">
+            <div class="card-header">Валовая прибыль</div>
+            <div class="card-body">
+                <h4 class="card-title">{{ finance.gross_profit|round(2) }} ₽</h4>
+                <p class="card-text text-muted">
+                    Выручка − COGS
+                </p>
+            </div>
+        </div>
+    </div>
 
-                <!-- Фиксированные расходы -->
-                <div class="col-12">
-                    <div class="card h-100">
-                        <div class="card-header py-2">
-                            <span class="fw-semibold">Постоянные расходы за месяц</span>
-                        </div>
-                        <div class="card-body p-3">
-                            {% set f = finance.fixed_costs if finance else {} %}
-                            <form method="post" action="{{ url_for('finance', location_id=current_location_id, year=year, month=month) }}" class="small">
-                                <input type="hidden" name="action" value="save_monthly_costs">
-                                <div class="row g-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">Аренда</label>
-                                        <input type="number" step="0.01" name="rent"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.rent if f and f.rent is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">ФОТ</label>
-                                        <input type="number" step="0.01" name="payroll"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.payroll if f and f.payroll is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">Логистика</label>
-                                        <input type="number" step="0.01" name="logistics"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.logistics if f and f.logistics is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">Комиссия Сбер</label>
-                                        <input type="number" step="0.01" name="sbp_commission"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.sbp_commission if f and f.sbp_commission is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">Комиссия терминал</label>
-                                        <input type="number" step="0.01" name="terminal_commission"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.terminal_commission if f and f.terminal_commission is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label form-label-sm mb-1">Налоги</label>
-                                        <input type="number" step="0.01" name="taxes"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.taxes if f and f.taxes is not none else '' }}">
-                                    </div>
-                                    <div class="col-md-12">
-                                        <label class="form-label form-label-sm mb-1">Прочие</label>
-                                        <input type="number" step="0.01" name="other"
-                                               class="form-control form-control-sm"
-                                               value="{{ f.other if f and f.other is not none else '' }}">
-                                    </div>
-                                </div>
-                                <div class="mt-2 d-flex justify-content-end">
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm">
-                                        Сохранить расходы
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+    <div class="col-md-3">
+        <div class="card border-primary mb-3">
+            <div class="card-header">Чистая прибыль</div>
+            <div class="card-body">
+                <h4 class="card-title">{{ finance.net_profit_full|round(2) }} ₽</h4>
+                <p class="card-text text-muted">
+                    С учётом фиксированных расходов, комиссий и налога
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
 
-            </div> <!-- row -->
-        </div> <!-- col-lg-6 -->
-    </div> <!-- row -->
-</div> <!-- container-fluid -->
+<h3>Постоянные расходы за месяц</h3>
+<form method="post">
+    <input type="hidden" name="action" value="save_monthly_costs">
+    <input type="hidden" name="location_id" value="{{ current_location_id }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+
+    <table class="table table-sm table-bordered">
+        <thead>
+        <tr>
+            <th>Статья</th>
+            <th>Сумма, ₽</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td>Аренда</td>
+            <td>
+                <input type="number" step="0.01" name="rent"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.rent }}">
+            </td>
+        </tr>
+        <tr>
+            <td>ФОТ</td>
+            <td>
+                <input type="number" step="0.01" name="payroll"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.payroll }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Логистика</td>
+            <td>
+                <input type="number" step="0.01" name="logistics"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.logistics }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Прочие расходы</td>
+            <td>
+                <input type="number" step="0.01" name="other"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.other }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Комиссия СБП (ручная)</td>
+            <td>
+                <input type="number" step="0.01" name="sbp_commission_manual"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.sbp_commission }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Комиссия эквайринга (ручная)</td>
+            <td>
+                <input type="number" step="0.01" name="terminal_commission_manual"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.terminal_commission }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Обслуживание Vendista (за локацию)</td>
+            <td>
+                <input type="number" step="0.01" name="vendista_service_manual"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.vendista_service }}">
+            </td>
+        </tr>
+        <tr>
+            <td>Налог ИП (ручной оверрайд)</td>
+            <td>
+                <input type="number" step="0.01" name="taxes"
+                       class="form-control"
+                       value="{{ finance.fixed_costs.taxes }}">
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <button type="submit" class="btn btn-success">Сохранить постоянные расходы</button>
+</form>
+
+<div class="mt-3">
+    <strong>Итого фиксированные расходы:</strong>
+    {{ finance.fixed_total|round(2) }} ₽
+</div>
+
+<div class="mt-2">
+    <strong>Комиссии и налог (авто):</strong>
+    {{ finance.commissions.total|round(2) }} ₽
+    (СБП {{ finance.commissions.sbp_calc|round(2) }} ₽,
+    Vendista {{ finance.commissions.vendista_commission_calc|round(2) }} ₽,
+    Налог {{ finance.commissions.tax_calc|round(2) }} ₽)
+</div>
+{% else %}
+<p>Пока нет данных по выбранной локации и месяцу.</p>
+{% endif %}
+
+<hr>
+
+<h3>Отчёт по продажам за диапазон дат</h3>
+<form method="get" class="form-inline mb-3">
+    <input type="hidden" name="location_id" value="{{ current_location_id or '' }}">
+    <label for="daily_start">С даты:</label>
+    <input type="date" name="daily_start" id="daily_start"
+           class="form-control mx-2" value="{{ daily_start or '' }}">
+
+    <label for="daily_end">По дату:</label>
+    <input type="date" name="daily_end" id="daily_end"
+           class="form-control mx-2" value="{{ daily_end or '' }}">
+
+    <button type="submit" class="btn btn-secondary">Показать отчёт</button>
+</form>
+
+{% if daily_report %}
+<table class="table table-sm table-bordered">
+    <thead>
+    <tr>
+        <th>Выручка, всего ₽</th>
+        <th>Наличные ₽</th>
+        <th>Безнал ₽</th>
+        <th>Кол-во чеков</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+        <td>{{ daily_report.total|round(2) }}</td>
+        <td>{{ daily_report.cash|round(2) }}</td>
+        <td>{{ daily_report.card|round(2) }}</td>
+        <td>{{ daily_report.checks }}</td>
+    </tr>
+    </tbody>
+</table>
+{% else %}
+<p>Выберите диапазон дат и нажмите «Показать отчёт», чтобы увидеть суммарную выручку.</p>
+{% endif %}
+
 {% endblock %}

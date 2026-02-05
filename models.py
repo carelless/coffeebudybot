@@ -95,6 +95,11 @@ class MonthlyFixedCosts(Base):
     """
     Ежемесячные постоянные расходы по локации.
     Все суммы за месяц в рублях.
+
+    Идея:
+    - базовые поля (rent, payroll, logistics, sbp_commission, terminal_commission, taxes, other)
+      могут заполняться бэкендом автоматически по формулам;
+    - *_manual поля используются как ручной оверрайд: если не None, то в расчётах берём именно их.
     """
     __tablename__ = "monthly_fixed_costs"
 
@@ -104,14 +109,24 @@ class MonthlyFixedCosts(Base):
     year = Column(Integer, nullable=False)
     month = Column(Integer, nullable=False)  # 1-12
 
-    # Постоянные расходы
+    # Базовые постоянные расходы (авторасчёт)
     rent = Column(Float, default=0.0)                  # Аренда
     payroll = Column(Float, default=0.0)               # ФОТ
     logistics = Column(Float, default=0.0)             # Логистика
-    sbp_commission = Column(Float, default=0.0)        # Комиссия Сбер
-    terminal_commission = Column(Float, default=0.0)   # Комиссия терминал
-    taxes = Column(Float, default=0.0)                 # Налоги
-    other = Column(Float, default=0.0)                 # Прочие
+    sbp_commission = Column(Float, default=0.0)        # Комиссия Сбер (авто)
+    terminal_commission = Column(Float, default=0.0)   # Комиссия терминал (авто)
+    taxes = Column(Float, default=0.0)                 # Налоги (авто)
+    other = Column(Float, default=0.0)                 # Прочие (ручной ввод)
+
+    # Ручные оверрайды (если не None — перекрывают авторасчёт)
+    rent_manual = Column(Float, nullable=True)                 # Аренда вручную
+    payroll_manual = Column(Float, nullable=True)              # ФОТ вручную
+    logistics_manual = Column(Float, nullable=True)            # Логистика вручную
+    sbp_commission_manual = Column(Float, nullable=True)       # Комиссия Сбер вручную
+    terminal_commission_manual = Column(Float, nullable=True)  # Комиссия терминал вручную
+    vendista_service_manual = Column(Float, nullable=True)     # Обслуживание Vendista за локацию (ручное)
+    taxes_manual = Column(Float, nullable=True)                # Налоги вручную
+    other_manual = Column(Float, nullable=True)                # Прочие вручную
 
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -217,6 +232,8 @@ class LocationStock(Base):
 
 
 # ============ ИНИЦИАЛИЗАЦИЯ ============
+
+
 def init_db():
     """Создать таблицы и добавить локации"""
     print("🔧 Создание таблиц в SQLite...")

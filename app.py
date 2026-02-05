@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import hashlib
 from datetime import datetime, timedelta
+from calendar import monthrange
 
 from flask import (
     Flask,
@@ -19,7 +20,7 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy import func
 from werkzeug.security import check_password_hash
 
-from models import SessionLocal, CleaningReport, User, Location, init_db
+from models import SessionLocal, CleaningReport, User, Location, DailySales, init_db
 from database import (
     get_all_locations,
     get_location_summary,
@@ -46,8 +47,6 @@ from aiogram.enums import ParseMode
 from bot import dp, init_bot
 
 app = Flask(__name__)
-
-# секретный ключ для сессий (лучше вынести в переменную окружения)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "change_me_in_env")
 
 init_db()
@@ -63,7 +62,6 @@ bot = Bot(
 
 WEBHOOK_URL = "https://coffeebudybot.onrender.com/webhook"
 
-# один общий event loop на процесс
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 
@@ -96,7 +94,6 @@ def parse_date_str(s):
 
 # ==================== АВТОРИЗАЦИЯ / РОЛИ ====================
 
-# читаем список админов из переменной окружения ADMIN_IDS
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
 
 
@@ -143,7 +140,6 @@ def admin_required(f):
 
 @app.context_processor
 def inject_user():
-    """Чтобы в шаблонах был current_user и role."""
     user = get_current_user()
     return {
         "current_user": user,
@@ -152,9 +148,6 @@ def inject_user():
 
 
 def verify_telegram_auth(data: dict, bot_token: str) -> bool:
-    """
-    Проверка подписи данных от Telegram Login Widget.
-    """
     received_hash = data.get("hash")
     if not received_hash:
         return False
@@ -199,7 +192,6 @@ def telegram_auth():
     username = data.get("username") or data.get("first_name") or f"user_{telegram_id}"
     print(">>> telegram_auth: ok, telegram_id=", telegram_id, "username=", username)
 
-    # жестко отсекаем всех, кто не входит в список админов
     if not is_admin_telegram_id(telegram_id):
         print(f">>> telegram_auth: access denied for non-admin {telegram_id}")
         return render_template("access_denied.html"), 403
@@ -211,14 +203,13 @@ def telegram_auth():
             user = User(
                 username=username,
                 password="",
-                role="admin",  # для админов явно ставим роль admin
+                role="admin",
             )
             db.add(user)
             db.commit()
             db.refresh(user)
             print(">>> telegram_auth: created admin user id=", user.id)
         else:
-            # если админа раньше создавали как worker — поднимаем до admin
             if user.role != "admin":
                 user.role = "admin"
                 db.commit()
@@ -332,7 +323,6 @@ def debug_users():
 
 
 # ==================== API / ДАШБОРД / ОТЧЁТЫ ====================
-
 
 @app.route("/api/reports")
 @login_required
@@ -471,7 +461,6 @@ def dashboard():
 @app.route("/export/reports")
 @admin_required
 def export_reports_csv():
-    """Экспорт отчётов за период в CSV."""
     db = SessionLocal()
     try:
         start_param = request.args.get("start", "")
@@ -527,7 +516,6 @@ def export_reports_csv():
 @app.route("/export/photo-report")
 @admin_required
 def export_photo_report():
-    """Заглушка для будущей выгрузки фотоотчёта только для админов."""
     return Response(
         "Экспорт фотоотчёта пока в разработке.\n"
         "В отчёты уже сохраняется Telegram file_id основного фото, "
@@ -539,7 +527,6 @@ def export_photo_report():
 @app.route("/export/inventory")
 @admin_required
 def export_inventory_csv():
-    """Экспорт текущего состояния склада в CSV."""
     inventory_data = get_inventory_dashboard_data()
 
     lines = [
@@ -571,11 +558,6 @@ def export_inventory_csv():
 @app.route("/inventory", methods=["GET", "POST"])
 @admin_required
 def inventory():
-    """
-    Страница склада.
-    GET: показывает таблицу номенклатуры и остатков по локациям.
-    POST: простейшие операции редактирования (добавить/обновить/удалить/обновить остаток).
-    """
     if request.method == "POST":
         action = request.form.get("action")
 
@@ -649,29 +631,31 @@ def inventory():
 @app.route("/api/low_stock")
 @admin_required
 def api_low_stock():
-    """API для алертов по складу (бот/интеграции)."""
     alerts = get_low_stock_alerts()
     return jsonify(alerts)
 
 
 # ==================== ФИНАНСОВЫЙ МОДУЛЬ ====================
 
+def _to_float_or_none(val):
+    """Безопасное приведение строки из формы к float, пустое -> None."""
+    if val is None or val == "":
+        return None
+    try:
+        return float(val.replace(",", "."))
+    except ValueError:
+        return None
+
 
 @app.route("/finance", methods=["GET", "POST"])
 @admin_required
 def finance():
-    """
-    Страница финансов:
-    - ввод дневной выручки (DailySales)
-    - ввод фиксированных расходов за месяц (MonthlyFixedCosts)
-    - сводка по прибыли за выбранный месяц и локацию
-    """
     locations = get_all_locations()
     now = datetime.now()
 
-    # параметры периода
     year = int(request.args.get("year", now.year))
     month = int(request.args.get("month", now.month))
+
     location_id = request.args.get("location_id")
     if location_id:
         location_id = int(location_id)
@@ -680,15 +664,34 @@ def finance():
     else:
         location_id = None
 
+    month_start_date = datetime(year, month, 1).date()
+    month_end_day = monthrange(year, month)[1]
+    month_end_date = datetime(year, month, month_end_day).date()
+
+    daily_start_str = request.args.get("daily_start", "")
+    daily_end_str = request.args.get("daily_end", "")
+
+    if daily_start_str:
+        daily_start_date = parse_date_str(daily_start_str)
+    else:
+        daily_start_date = month_start_date
+
+    if daily_end_str:
+        daily_end_date = parse_date_str(daily_end_str)
+    else:
+        daily_end_date = month_end_date
+
+    daily_start_dt = datetime.combine(daily_start_date, datetime.min.time())
+    daily_end_dt = datetime.combine(daily_end_date, datetime.max.time())
+
     message = None
     error = None
 
     if request.method == "POST" and location_id:
         action = request.form.get("action")
 
-        # Ввод/обновление дневной выручки
         if action == "save_daily_sales":
-            date_str = request.form.get("date")  # формат: YYYY-MM-DD
+            date_str = request.form.get("date")
             revenue_total = float(request.form.get("revenue_total") or 0)
             revenue_cash = float(request.form.get("revenue_cash") or 0)
             revenue_card = float(request.form.get("revenue_card") or 0)
@@ -711,15 +714,16 @@ def finance():
             except Exception as e:
                 error = f"Неверный формат даты: {e}"
 
-        # Ввод/обновление фиксированных расходов за месяц
         if action == "save_monthly_costs":
-            rent = float(request.form.get("rent") or 0)
-            payroll = float(request.form.get("payroll") or 0)
-            logistics = float(request.form.get("logistics") or 0)
-            sbp_commission = float(request.form.get("sbp_commission") or 0)
-            terminal_commission = float(request.form.get("terminal_commission") or 0)
-            taxes = float(request.form.get("taxes") or 0)
-            other = float(request.form.get("other") or 0)
+            rent = _to_float_or_none(request.form.get("rent"))
+            payroll = _to_float_or_none(request.form.get("payroll"))
+            logistics = _to_float_or_none(request.form.get("logistics"))
+            other = _to_float_or_none(request.form.get("other"))
+
+            sbp_manual = _to_float_or_none(request.form.get("sbp_commission_manual"))
+            terminal_manual = _to_float_or_none(request.form.get("terminal_commission_manual"))
+            vendista_service_manual = _to_float_or_none(request.form.get("vendista_service_manual"))
+            taxes = _to_float_or_none(request.form.get("taxes"))
 
             ok = create_or_update_monthly_fixed_costs(
                 location_id=location_id,
@@ -728,8 +732,9 @@ def finance():
                 rent=rent,
                 payroll=payroll,
                 logistics=logistics,
-                sbp_commission=sbp_commission,
-                terminal_commission=terminal_commission,
+                sbp_commission_manual=sbp_manual,
+                terminal_commission_manual=terminal_manual,
+                vendista_service_manual=vendista_service_manual,
                 taxes=taxes,
                 other=other,
             )
@@ -742,6 +747,33 @@ def finance():
     if location_id:
         finance_summary = get_monthly_finance_summary(location_id, year, month)
 
+    daily_report = None
+    if location_id:
+        db = SessionLocal()
+        try:
+            totals = (
+                db.query(
+                    func.coalesce(func.sum(DailySales.revenue_total), 0).label("total"),
+                    func.coalesce(func.sum(DailySales.revenue_cash), 0).label("cash"),
+                    func.coalesce(func.sum(DailySales.revenue_card), 0).label("card"),
+                    func.coalesce(func.sum(DailySales.checks_count), 0).label("checks"),
+                )
+                .filter(DailySales.location_id == location_id)
+                .filter(DailySales.date >= daily_start_dt)
+                .filter(DailySales.date <= daily_end_dt)
+                .one()
+            )
+
+            if totals.total or totals.cash or totals.card or totals.checks:
+                daily_report = {
+                    "total": totals.total or 0,
+                    "cash": totals.cash or 0,
+                    "card": totals.card or 0,
+                    "checks": int(totals.checks or 0),
+                }
+        finally:
+            db.close()
+
     return render_template(
         "finance.html",
         locations=locations,
@@ -753,11 +785,13 @@ def finance():
         error=error,
         active_page="finance",
         currentdate=datetime.now().strftime("%d.%m.%Y"),
+        daily_start=daily_start_date.strftime("%Y-%m-%d"),
+        daily_end=daily_end_date.strftime("%Y-%m-%d"),
+        daily_report=daily_report,
     )
 
 
 # ==================== TELEGRAM WEBHOOK ====================
-
 
 @app.route("/webhook", methods=["POST"])
 def telegram_webhook():

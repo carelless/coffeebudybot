@@ -430,3 +430,13 @@ table.data-table td {
         white-space: nowrap;
     }
 }
+
+/* ДОБАВЛЕННЫЕ КЛАССЫ ДЛЯ БЕЛОГО ТЕКСТА */
+
+.text-coffee-white {
+    color: #ffffff !important;
+}
+
+.text-coffee-muted {
+    color: rgba(255, 255, 255, 0.75) !important;
+}
