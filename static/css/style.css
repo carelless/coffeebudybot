@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
 :root{
   --bg: #f7f3ee;
   --panel: #ffffff;
@@ -14,6 +16,7 @@
 
   --shadow: 0 10px 30px rgba(43, 28, 18, .08);
   --radius: 16px;
+  --font-sans: "Manrope", "Segoe UI", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -24,13 +27,49 @@ body{
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1.35;
+  position: relative;
+}
+
+/* Subtle animated background layer */
+body::before{
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(1200px 600px at 10% 20%, rgba(255, 244, 230, 0.55), transparent 60%),
+    linear-gradient(180deg, rgba(255, 250, 244, 0.55), rgba(247, 243, 238, 0.55)),
+    url("/static/img/coffee-bg.webp");
+  background-size: 120% 120%, 100% 100%, 110% 110%;
+  background-position: 10% 10%, center, 50% 50%;
+  background-repeat: no-repeat;
+  opacity: 0.35;
+  z-index: 0;
+  animation: bg-pan-zoom 18s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes bg-pan-zoom{
+  0%{ transform: translateY(0) translateX(0) scale(1); }
+  100%{ transform: translateY(-10px) translateX(8px) scale(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  body::before{ animation: none; }
+}
+
+button, input, select, textarea{
+  font-family: inherit;
 }
 
 /* ===== Layout ===== */
 .layout{
   min-height: 100vh;
   display: flex;
+  position: relative;
+  z-index: 1;
 }
 
 .sidebar{
@@ -71,7 +110,7 @@ body{
 
 .sidebar a.active{
   background: rgba(255,255,255,.16);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .content{
@@ -188,22 +227,33 @@ body{
 }
 
 .metric-card{
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: var(--radius);
   padding: 12px;
-  box-shadow: 0 12px 28px rgba(0,0,0,.05);
+  box-shadow: 0 16px 30px rgba(70, 36, 12, .08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform .18s ease, box-shadow .18s ease;
+  animation: soft-fade-up .5s ease both;
+}
+
+.metric-card:hover{
+  transform: translateY(-2px);
+  box-shadow: 0 20px 36px rgba(70, 36, 12, .12);
 }
 
 .metric-label{
   color: var(--muted);
   font-size: 12px;
+  letter-spacing: .2px;
 }
 
 .metric-value{
   font-size: 22px;
   font-weight: 800;
   margin-top: 4px;
+  letter-spacing: -.2px;
 }
 
 .metric-hint{
@@ -226,16 +276,20 @@ body{
 /* ===== Sections ===== */
 .location-section{
   margin-top: 14px;
-  background: var(--panel);
+  background: rgba(255, 255, 255, 0.78);
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow: var(--shadow);
   padding: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: soft-fade-up .55s ease both;
 }
 
 .location-section h3{
   margin: 0 0 8px 0;
   font-size: 16px;
+  font-weight: 700;
 }
 
 .no-data{
@@ -247,16 +301,26 @@ body{
 /* ===== Tables ===== */
 .table-wrapper{
   margin-top: 10px;
-  background: #fff;
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 14px;
   overflow: hidden;
+}
+
+.table-responsive{
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .data-table{
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+}
+
+.data-table th,
+.data-table td{
+  white-space: nowrap;
 }
 
 .data-table thead th{
@@ -275,6 +339,11 @@ body{
 
 .data-table tbody tr:hover{
   background: #fffaf5;
+}
+
+@keyframes soft-fade-up{
+  from{ opacity: 0; transform: translateY(6px); }
+  to{ opacity: 1; transform: translateY(0); }
 }
 
 .tag{
@@ -322,9 +391,28 @@ body{
     border-bottom: 1px solid rgba(255,255,255,.08);
   }
   .content{ padding: 12px; }
+  .table-wrapper{ border-radius: 12px; }
+  .data-table{ font-size: 12px; }
+  .tab-link{ font-size: 12px; }
 }
 
 @media (max-width: 520px){
   .metrics-grid{ grid-template-columns: 1fr; }
   .stats-grid{ grid-template-columns: 1fr; }
+  .metric-card{ padding: 10px; }
+  .metric-value{ font-size: 20px; }
+  .location-section{ padding: 12px; }
+  .data-table.is-stacked thead{ display: none; }
+  .data-table.is-stacked tr{ display: block; border-bottom: 1px solid #f3e6d6; }
+  .data-table.is-stacked td{
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+  }
+  .data-table.is-stacked td::before{
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+  }
 }

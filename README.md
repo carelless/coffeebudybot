@@ -1,35 +1,40 @@
-# Coffee Bot (Flask) + Vendista sync
+# CoffeeBudyBot
 
-Админка и бот для кофе-точек (Flask), склад/отчёты/финансы.  
-Финансы автоматически подтягиваются из Vendista `/transactions` и записываются в таблицу `DailySales`.
+Админка и бот для кофе‑точек на Flask: отчёты уборки, склад, финансы, синхронизация Vendista.
 
 ## Что внутри
-- Отчёты уборки (`CleaningReport`) + списание расходников.
-- Склад (`InventoryItem`, `LocationStock`).
+- Отчёты уборки (`CleaningReport`) и списание расходников.
+- Склад (`InventoryItem`, `LocationStock`, `InventoryPurchase`).
 - Финансы:
-  - Vendista sync -> `DailySales` (только проведённые: `result=1`, `status=1`, оплата картой).
-  - Сводка месяца `get_monthly_finance_summary()`.
+  - Vendista sync → `DailySales` (только успешные транзакции: `result=1`, `status=1`).
+  - Сводка месяца и периода в `get_monthly_finance_summary()` и `get_period_finance_summary()`.
 
-## Требования
-- Linux server (systemd)
+## Стек
 - Python 3.x
-- Виртуальное окружение `venv`
+- Flask
+- SQLAlchemy
+- SQLite (по умолчанию)
 
-## Установка
+## Структура
+- `app.py` — веб‑админка (финансы, склад, отчёты).
+- `bot.py` — телеграм‑бот.
+- `database.py` — слой доступа к БД и расчёты.
+- `models.py` — модели SQLAlchemy.
+- `templates/` — HTML‑шаблоны.
+- `static/` — статика.
+
+## Установка (локально)
 ```bash
-cd /root/coffee-bot
-python3 -m venv venv
-./venv/bin/python -m pip install -U pip
-./venv/bin/python -m pip install -r requirements.txt
-Переменные окружения (systemd EnvironmentFile)
-Сервис читает переменные из файла:
-/etc/coffee-bot/env
+python -m venv venv
+.\venv\Scripts\python -m pip install -U pip
+.\venv\Scripts\python -m pip install -r requirements.txt
+```
 
-Формат: KEY=value (по одной переменной на строку). Не коммитить этот файл в git.
+## Переменные окружения
+Сервис читает переменные из файла `EnvironmentFile` (systemd) или из `.env` при локальном запуске.
 
-Пример /etc/coffee-bot/env:
-
-bash
+Пример:
+```bash
 # Vendista
 VENDISTA_TOKEN=xxxxx
 VENDISTA_BASE_URL=https://api.vendista.ru:99
@@ -38,123 +43,89 @@ VENDISTA_SYNC_TTL_MINUTES=15
 VENDISTA_ITEMS_PER_PAGE=50
 VENDISTA_TIMEOUT_SEC=50
 VENDISTA_MAX_PAGES=500
+VENDISTA_SERVICE_PER_TERMINAL_RUB=70
+VENDISTA_TERMINALS_COUNT=1
 
 # Flask
 FLASK_SECRET_KEY=xxxxx
 TG_BOT_USERNAME=coffeebudybot
+```
+
+## Vendista: привязка терминалов
+В `database.py` задан маппинг `Location.id` → `term_id`:
+```python
+VENDISTA_TERMINALS_BY_LOCATION_ID = {
+    1: [174292],
+    2: [178429],
+    # ...
+}
+```
+Если добавляются новые точки/терминалы — обновить этот словарь.
+
+## Проверка синхронизации (ручной запуск)
+Пример: пересинхронизировать январь 2026 для `loc_id=1`:
+```bash
+.\venv\Scripts\python -c "from database import vendista_sync_month_to_dailysales; print(vendista_sync_month_to_dailysales(1, 2026, 1, force=True))"
+```
+
+## Деплой на Linux (systemd)
+1) Подготовка:
+```bash
+cd /root/coffee-bot
+python3 -m venv venv
+./venv/bin/python -m pip install -U pip
+./venv/bin/python -m pip install -r requirements.txt
+```
+
+2) Файл окружения:
+`/etc/coffee-bot/env`
+```bash
+VENDISTA_TOKEN=xxxxx
+VENDISTA_BASE_URL=https://api.vendista.ru:99
+FLASK_SECRET_KEY=xxxxx
+```
 Права:
-
-bash
+```bash
 chmod 600 /etc/coffee-bot/env
-systemd service
-Пример unit-файла:
-/etc/systemd/system/coffee-bot.service
+```
 
-Важно:
+3) Unit‑файл:
+`/etc/systemd/system/coffee-bot.service`
+```ini
+[Unit]
+Description=CoffeeBudyBot
+After=network.target
 
+[Service]
 WorkingDirectory=/root/coffee-bot
-
 EnvironmentFile=/etc/coffee-bot/env
-
 ExecStart=/root/coffee-bot/venv/bin/python /root/coffee-bot/main.py
+Restart=always
 
-Команды:
+[Install]
+WantedBy=multi-user.target
+```
 
-bash
+4) Запуск:
+```bash
 systemctl daemon-reload
+systemctl enable coffee-bot.service
 systemctl restart coffee-bot.service
 journalctl -u coffee-bot.service -n 200 --no-pager
-Vendista: привязка терминалов
-В database.py задан маппинг Location.id -> term_id Vendista.
+```
 
-Если добавляются новые точки/терминалы — обновить VENDISTA_TERMINALS_BY_LOCATION_ID.
-
-Принудительная синхронизация (проверка)
-Пример: пересинхронизировать январь 2026 для loc_id=1
-
-bash
-cd /root/coffee-bot
-./venv/bin/python -c "from database import vendista_sync_month_to_dailysales; print(vendista_sync_month_to_dailysales(1, 2026, 1, force=True))"
-Git / backup
+## Git / backup
 Не коммитить:
+- `venv/`, `.venv/`
+- `__pycache__/`, `*.pyc`
+- `*.db`, `*.sqlite`, `*.sqlite3`
+- `.env`, `*.env`, `.env.*`
+- `*.log`
 
-venv/
+## Запуск админки
+```bash
+python main.py
+```
 
-__pycache__/
-
-*.pyc
-
-*.db (SQLite)
-
-любые *.env/секреты
-
-Рекомендуемый сценарий:
-
-репозиторий хранит код и шаблоны конфигурации (env.example)
-
-реальные секреты лежат только в /etc/coffee-bot/env
-
-text
-
-## 2) Добавь .gitignore (готовый)
-Создай `/root/coffee-bot/.gitignore`:
-
-```gitignore
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# venv
-venv/
-.venv/
-
-# Env / secrets (на всякий)
-.env
-*.env
-.env.*
-
-# DB / local data
-*.db
-*.sqlite
-*.sqlite3
-
-# Logs
-*.log
-
-# OS
-.DS_Store
-Если venv/ или *.db уже случайно попадали в git, то одного .gitignore мало — надо убрать из индекса git rm --cached ....
-​
-
-3) Инициализируй git и сделай первый коммит
-Выполни:
-
-bash
-cd /root/coffee-bot
-git init
-git add README.md .gitignore .
-git commit -m "Initial commit: coffee-bot with Vendista sync"
-Типовой порядок: git init -> add -> commit.
-
-4) Запушь в удалённый репозиторий (GitHub/GitLab)
-Создай пустой репозиторий на GitHub/GitLab (без README).
-
-Подключи remote и запушь (на main):
-
-bash
-git branch -M main
-git remote add origin https://github.com/<USER>/<REPO>.git
-git push -u origin main
-git push origin main — стандартная команда для отправки коммитов на remote.
-
-5) Быстрый “бэкап” через git дальше
-Каждый раз, когда хочешь сохранить состояние:
-
-bash
-cd /root/coffee-bot
-git status
-git add .
-git commit -m "backup: <кратко что изменил>"
-git push
+## Репозиторий
+`https://github.com/carelless/coffeebudybot.git`

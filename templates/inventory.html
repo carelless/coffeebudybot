@@ -1,18 +1,16 @@
 {% extends "base.html" %}
-
 {% block title %}Склад{% endblock %}
-
 {% block content %}
 <div class="container-dashboard">
   <div class="header-card">
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <div>
         <div class="header-title">📦 Склад</div>
-        <div class="header-subtitle">Управление номенклатурой и остатками по локациям</div>
+        <div class="header-subtitle">Остатки и закупки</div>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
         <a href="{{ url_for('export_inventory_csv') }}"
-           style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 12px; font-size:13px; text-decoration:none; cursor:pointer;">
+           style="border: 1px solid #6b4028; border-radius:999px; background:#6b4028; color:#fff; padding:6px 12px; font-size:13px; text-decoration:none; cursor:pointer;">
           ⬇️ Экспорт склада (CSV)
         </a>
         <div class="date-badge">
@@ -22,63 +20,36 @@
     </div>
   </div>
 
-  <!-- Алерты по остаткам -->
-  <div class="tab-content active" style="margin-top:16px; margin-bottom:16px;">
-    <h3 style="font-size:16px; margin-bottom:8px;">⚠ Алерты по остаткам</h3>
+  <div class="tab-content active" style="margin-top:16px;">
 
-    {% set ns = namespace(low_items=[]) %}
-    {% for item_id, item in inventory_data.items() %}
-      {% set is_low = item.below_global_min %}
-      {% if not is_low %}
-        {% for s in item.locations %}
-          {% if s.below_min %}
-            {% set is_low = True %}
-          {% endif %}
-        {% endfor %}
-      {% endif %}
-      {% if is_low %}
-        {% set ns.low_items = ns.low_items + [item] %}
-      {% endif %}
-    {% endfor %}
-
-    {% if ns.low_items %}
-      <div class="table-wrapper">
+    {% if inventory_data %}
+      <div class="table-wrapper" style="margin-bottom:18px;">
         <div class="table-responsive">
           <table class="data-table">
             <thead>
-            <tr>
-              <th>Ингредиент</th>
-              <th>Глобальный остаток</th>
-              <th>Мин. глобальный</th>
-              <th>Проблемные локации</th>
-            </tr>
+              <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th>Ед.</th>
+                <th>Общий остаток</th>
+                <th>Закуп. цена</th>
+              </tr>
             </thead>
             <tbody>
-            {% for item in ns.low_items %}
+            {% for item_id, item in inventory_data.items() %}
               <tr>
-                <td>{{ item.name }} <span class="tag">{{ item.unit }}</span></td>
+                <td>{{ item.item_id }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.unit }}</td>
                 <td>{{ item.global_stock }}</td>
-                <td>{{ item.min_global_stock }}</td>
                 <td>
-                  {% set ns2 = namespace(bad_locs=[]) %}
-                  {% for s in item.locations %}
-                    {% if s.below_min %}
-                      {% set ns2.bad_locs = ns2.bad_locs + [s] %}
+                  {% if item.purchase_price and item.purchase_price > 0 %}
+                    {{ "%.2f"|format(item.purchase_price) }} ₽
+                    {% if item.last_purchase_date %}
+                      <div style="font-size:11px; color:#777;">
+                        от {{ item.last_purchase_date.strftime("%d.%m.%Y") }}
+                      </div>
                     {% endif %}
-                  {% endfor %}
-
-                  {% if item.below_global_min %}
-                    <span class="tag" style="background:#ffe4e6; color:#b91c1c; margin-right:4px;">
-                      центр. склад
-                    </span>
-                  {% endif %}
-
-                  {% if ns2.bad_locs %}
-                    {% for s in ns2.bad_locs %}
-                      <span class="tag" style="margin:2px 4px 2px 0;">
-                        {{ s.location_name }} ({{ s.current_stock }})
-                      </span>
-                    {% endfor %}
                   {% else %}
                     -
                   {% endif %}
@@ -89,288 +60,138 @@
           </table>
         </div>
       </div>
-    {% else %}
-      <p class="no-data">Все остатки выше минимальных значений.</p>
     {% endif %}
-  </div>
 
-  <!-- Номенклатура -->
-  <div class="tab-content active" style="margin-top:0;">
-    <h3 style="font-size:16px; margin-bottom:10px;">Номенклатура</h3>
-    <p class="metric-hint" style="margin-bottom:10px;">
-      Добавляй и редактируй позиции склада, указывай общий и минимальный остаток.
-    </p>
+    <div style="margin-top:24px;">
+      <h3 style="font-size:16px; margin-bottom:8px;">Закупки</h3>
 
-    <div class="table-wrapper" style="margin-bottom:18px;">
       <form method="post"
-            style="padding:12px 12px 8px 12px; border-bottom:1px solid #f0d4ae; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <input type="hidden" name="action" value="create_item">
+            style="padding:12px; border-radius:10px; border:1px solid #f0d4ae; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input type="hidden" name="action" value="add_purchase">
 
-        <select id="preset-category-select"
-                style="min-width:160px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
-          <option value="">Категория...</option>
-          {% for cat in preset_categories %}
-          <option value="{{ cat.code }}">{{ cat.name }}</option>
-          {% endfor %}
+        <select name="item_id"
+                required
+                style="min-width:260px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+          <option value="">Выбери расходник или ингредиент</option>
+
+          {% if ingredients %}
+            <optgroup label="Ингредиенты">
+              {% for ing in ingredients %}
+                <option value="{{ ing.id }}">{{ ing.name }} ({{ ing.unit }})</option>
+              {% endfor %}
+            </optgroup>
+          {% endif %}
+
+          {% if consumables %}
+            <optgroup label="Расходники">
+              {% for c in consumables %}
+                <option value="{{ c.id }}">{{ c.name }} ({{ c.unit }})</option>
+              {% endfor %}
+            </optgroup>
+          {% endif %}
         </select>
 
-        <select id="preset-item-select"
-                style="min-width:180px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
-          <option value="">Позиция из списка...</option>
-          {% for cat in preset_categories %}
-            {% for p in cat["items"] %}
-              <option value="{{ p.name }}" data-unit="{{ p.unit }}" data-category="{{ cat.code }}" style="display:none;">
-                {{ p.name }} ({{ p.unit }})
-              </option>
-            {% endfor %}
-          {% endfor %}
-        </select>
-
-        <input id="item-name-input"
-               class="form-control"
-               name="name"
-               placeholder="Название"
-               required
-               style="flex:1; min-width:150px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
-
-        <input id="item-unit-input"
-               class="form-control"
-               name="unit"
-               placeholder="Единица (г, шт, л)"
-               required
-               style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
-
         <input class="form-control"
-               name="global_stock"
-               placeholder="Общий остаток"
+               name="purchase_quantity"
+               placeholder="Кол-во закуплено"
                type="number"
                step="0.01"
-               style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+               min="0"
+               required
+               style="width:160px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
 
         <input class="form-control"
-               name="min_global_stock"
-               placeholder="Мин. общий"
+               name="purchase_unit_cost"
+               placeholder="Цена за единицу, ₽"
                type="number"
                step="0.01"
-               style="width:140px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
+               min="0"
+               required
+               style="width:160px; border-radius:10px; border:1px solid #e0d0b5; padding:6px 10px; font-size:13px;">
 
         <button type="submit"
                 style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:6px 14px; font-size:13px; cursor:pointer;">
-          ➕ Добавить
+          💾 Добавить закупку
         </button>
       </form>
 
-      {% if inventory_data %}
-      <div class="table-responsive">
-        <table class="data-table">
-          <thead>
-          <tr>
-            <th>ID</th>
-            <th>Название</th>
-            <th>Ед.</th>
-            <th>Общий остаток</th>
-            <th>Мин. общий</th>
-            <th>Ниже минимума?</th>
-            <th>Действия</th>
-          </tr>
-          </thead>
-          <tbody>
-          {% for item_id, item in inventory_data.items() %}
-            <tr class="{% if item.below_global_min %}table-danger{% endif %}">
-              <td>{{ item.item_id }}</td>
-              <td>{{ item.name }}</td>
-              <td>{{ item.unit }}</td>
-              <td>{{ item.global_stock }}</td>
-              <td>{{ item.min_global_stock }}</td>
-              <td>
-                {% if item.below_global_min %}
-                  <span class="tag">⚠ Мало</span>
-                {% else %}
-                  -
-                {% endif %}
-              </td>
-              <td>
-                <form method="post" style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
-                  <input type="hidden" name="action" value="update_item">
-                  <input type="hidden" name="item_id" value="{{ item.item_id }}">
-                  <input type="text" name="name" value="{{ item.name }}"
-                         placeholder="Название"
-                         style="min-width:120px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                  <input type="text" name="unit" value="{{ item.unit }}"
-                         placeholder="Ед."
-                         style="width:70px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                  <input type="number" step="0.01" name="global_stock" value="{{ item.global_stock }}"
-                         placeholder="Общий"
-                         style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                  <input type="number" step="0.01" name="min_global_stock" value="{{ item.min_global_stock }}"
-                         placeholder="Мин."
-                         style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                  <button type="submit"
-                          style="border:none; border-radius:999px; background:#4e54c8; color:#fff; padding:4px 10px; font-size:12px; cursor:pointer;">
-                    💾
-                  </button>
-                </form>
+      {% if purchases %}
+        <div style="margin-top:16px;">
+          <h4 style="font-size:14px; margin-bottom:6px;">История закупок</h4>
+          <div class="table-wrapper">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Дата</th>
+                    <th>Позиция</th>
+                    <th>Кол-во</th>
+                    <th>Цена за ед.</th>
+                    <th>Сумма</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody>
+                {% for p in purchases %}
+                  <tr>
+                    <td>
+                      {% if p.created_at %}
+                        {{ p.created_at.strftime("%d.%m.%Y") }}
+                      {% else %}
+                        -
+                      {% endif %}
+                    </td>
+                    <td>{{ p.item_name or p.name }}</td>
+                    <td>{{ "%.2f"|format(p.quantity) }}</td>
+                    <td>{{ "%.2f"|format(p.unit_cost) }} ₽</td>
+                    <td>{{ "%.2f"|format(p.total_cost) }} ₽</td>
+                    <td style="display:flex; flex-direction:column; gap:4px;">
+                      <!-- Кнопка удаления -->
+                      <form method="post" style="display:inline;">
+                        <input type="hidden" name="action" value="delete_purchase">
+                        <input type="hidden" name="purchase_id" value="{{ p.id }}">
+                        <button type="submit"
+                                onclick="return confirm('Удалить эту закупку целиком?')"
+                                style="border:none; border-radius:6px; background:#dc3545; color:#fff; padding:4px 8px; font-size:11px; cursor:pointer;">
+                          🗑️ Удалить
+                        </button>
+                      </form>
 
-                <form method="post"
-                      onsubmit="return confirm('Удалить номенклатуру?');"
-                      style="margin-top:4px;">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="item_id" value="{{ item.item_id }}">
-                  <button type="submit"
-                          style="border:none; border-radius:999px; background:#fff; color:#b02a37; padding:2px 8px; font-size:11px; cursor:pointer; border:1px solid #f0d0d0;">
-                    удалить
-                  </button>
-                </form>
-              </td>
-            </tr>
+                      <!-- Кнопка/форма редактирования -->
+                      <form method="post"
+                            style="display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-top:4px;">
+                        <input type="hidden" name="action" value="edit_purchase">
+                        <input type="hidden" name="purchase_id" value="{{ p.id }}">
 
-            <tr>
-              <td colspan="7">
-                <div class="location-section">
-                  <h3 style="font-size:14px; margin-bottom:6px;">Остатки по локациям</h3>
+                        <input name="edit_quantity"
+                               type="number"
+                               step="0.01"
+                               min="0"
+                               value="{{ '%.2f'|format(p.quantity) }}"
+                               style="width:90px; border-radius:6px; border:1px solid #e0d0b5; padding:2px 6px; font-size:11px;">
 
-                  <div class="table-wrapper" style="box-shadow:none; border-radius:10px;">
-                    <div class="table-responsive">
-                      <table class="data-table">
-                        <thead>
-                        <tr>
-                          <th>Локация</th>
-                          <th>Текущий остаток</th>
-                          <th>Мин. локальный</th>
-                          <th>Ниже минимума?</th>
-                          <th>Правка</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {% for s in item.locations %}
-                          <tr class="{% if s.below_min %}table-warning{% endif %}">
-                            <td>{{ s.location_name }}</td>
-                            <td>{{ s.current_stock }}</td>
-                            <td>{{ s.min_location_stock }}</td>
-                            <td>
-                              {% if s.below_min %}
-                                <span class="tag">⚠ Мало</span>
-                              {% else %}
-                                -
-                              {% endif %}
-                            </td>
-                            <td>
-                              <form method="post" style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
-                                <input type="hidden" name="action" value="set_location_stock">
-                                <input type="hidden" name="item_id" value="{{ item.item_id }}">
-                                <input type="hidden" name="location_id" value="{{ s.location_id }}">
-                                <input type="number" step="0.01" name="current_stock"
-                                       value="{{ s.current_stock }}"
-                                       placeholder="Остаток"
-                                       style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                                <input type="number" step="0.01" name="min_location_stock"
-                                       value="{{ s.min_location_stock }}"
-                                       placeholder="Мин."
-                                       style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                                <button type="submit"
-                                        style="border:none; border-radius:999px; background:#6b4028; color:#fff; padding:4px 10px; font-size:12px; cursor:pointer;">
-                                  OK
-                                </button>
-                              </form>
-                            </td>
-                          </tr>
-                        {% endfor %}
+                        <input name="edit_unit_cost"
+                               type="number"
+                               step="0.01"
+                               min="0"
+                               value="{{ '%.2f'|format(p.unit_cost) }}"
+                               style="width:90px; border-radius:6px; border:1px solid #e0d0b5; padding:2px 6px; font-size:11px;">
 
-                        <tr>
-                          <td colspan="5">
-                            <form method="post"
-                                  style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 4px;">
-                              <input type="hidden" name="action" value="set_location_stock">
-                              <input type="hidden" name="item_id" value="{{ item.item_id }}">
-
-                              <select name="location_id"
-                                      required
-                                      style="min-width:140px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                                <option value="">Выбери локацию</option>
-                                {% for loc in locations %}
-                                  <option value="{{ loc.id }}">{{ loc.name }}</option>
-                                {% endfor %}
-                              </select>
-
-                              <input type="number" step="0.01" name="current_stock"
-                                     placeholder="Остаток"
-                                     style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                              <input type="number" step="0.01" name="min_location_stock"
-                                     placeholder="Мин."
-                                     style="width:90px; border-radius:8px; border:1px solid #e0d0b5; padding:4px 8px; font-size:12px;">
-                              <button type="submit"
-                                      style="border:none; border-radius:999px; background:#4e54c8; color:#fff; padding:4px 12px; font-size:12px; cursor:pointer;">
-                                ➕ Добавить/обновить
-                              </button>
-                            </form>
-                          </td>
-                        </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </td>
-            </tr>
-
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-        <p class="no-data" style="padding:10px;">
-          Номенклатура пока пустая. Добавь первую позицию через форму выше.
-        </p>
+                        <button type="submit"
+                                style="border:none; border-radius:6px; background:#0d6efd; color:#fff; padding:3px 8px; font-size:11px; cursor:pointer;">
+                          ✏️ Обновить
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       {% endif %}
     </div>
   </div>
 </div>
-
-<script>
-(function() {
-  const catSelect = document.getElementById('preset-category-select');
-  const itemSelect = document.getElementById('preset-item-select');
-  const nameInput = document.getElementById('item-name-input');
-  const unitInput = document.getElementById('item-unit-input');
-
-  function filterItemsByCategory() {
-    const catCode = catSelect.value;
-    const options = itemSelect.options;
-    itemSelect.value = "";
-    for (let i = 0; i < options.length; i++) {
-      const opt = options[i];
-      const optCat = opt.getAttribute('data-category');
-      if (!optCat) {
-        opt.style.display = "";
-        continue;
-      }
-      if (!catCode) {
-        opt.style.display = "none";
-      } else {
-        opt.style.display = (optCat === catCode) ? "" : "none";
-      }
-    }
-  }
-
-  if (catSelect && itemSelect) {
-    catSelect.addEventListener('change', function() {
-      filterItemsByCategory();
-    });
-
-    itemSelect.addEventListener('change', function() {
-      const opt = this.options[this.selectedIndex];
-      const val = opt.value;
-      const unit = opt.getAttribute('data-unit') || '';
-      if (val) {
-        nameInput.value = val;
-        if (!unitInput.value) {
-          unitInput.value = unit;
-        }
-      }
-    });
-
-    filterItemsByCategory();
-  }
-})();
-</script>
 {% endblock %}

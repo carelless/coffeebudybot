@@ -16,7 +16,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import sessionmaker, relationship, declarative_base
 
-
 # ============ НАСТРОЙКА БД (SQLite) ============
 Base = declarative_base()
 
@@ -39,9 +38,7 @@ if DATABASE_URL.startswith("sqlite"):
 engine = create_engine(DATABASE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-
 # ============ МОДЕЛИ ============
-
 
 class User(Base):
     """Пользователь (веб/телеграм)"""
@@ -49,13 +46,12 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
-    password = Column(String)  # хешированный пароль (может быть пустым для Telegram-логина)
-    role = Column(String(20), default="worker")  # 'admin' или 'worker'
-    telegram_id = Column(String(50), unique=True, nullable=True)  # опционально
+    password = Column(String)
+    role = Column(String(20), default="worker")
+    telegram_id = Column(String(50), unique=True, nullable=True)
 
     def __repr__(self):
         return f"<User {self.username} ({self.role})>"
-
 
 class Location(Base):
     """Локация кофейни"""
@@ -81,10 +77,9 @@ class Location(Base):
     def __repr__(self):
         return f"<Location: {self.name}>"
 
-
 class DailySales(Base):
     """
-    Ежедневная выручка по локации (данные с Vendista, пока ввод вручную).
+    Ежедневная выручка по локации (данные с Vendista).
     """
     __tablename__ = "daily_sales"
     __table_args__ = (
@@ -94,12 +89,12 @@ class DailySales(Base):
     id = Column(Integer, primary_key=True, index=True)
     location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
 
-    date = Column(DateTime, nullable=False)  # дата смены/дня (храним day-start)
+    date = Column(DateTime, nullable=False)
 
-    revenue_total = Column(Float, default=0.0)      # общая выручка
-    revenue_cash = Column(Float, default=0.0)       # наличные
-    revenue_card = Column(Float, default=0.0)       # безнал/эквайринг
-    checks_count = Column(Integer, default=0)       # количество чеков (опционально)
+    revenue_total = Column(Float, default=0.0)
+    revenue_cash = Column(Float, default=0.0)
+    revenue_card = Column(Float, default=0.0)
+    checks_count = Column(Integer, default=0)
 
     created_at = Column(DateTime, default=datetime.now)
 
@@ -108,16 +103,9 @@ class DailySales(Base):
     def __repr__(self):
         return f"<DailySales loc={self.location_id} date={self.date.date()} total={self.revenue_total}>"
 
-
 class MonthlyFixedCosts(Base):
     """
     Ежемесячные постоянные расходы по локации.
-    Все суммы за месяц в рублях.
-
-    Идея:
-    - базовые поля (rent, payroll, logistics, sbp_commission, terminal_commission, taxes, other)
-      могут заполняться бэкендом автоматически по формулам;
-    - *_manual поля используются как ручной оверрайд: если не None, то в расчётах берём именно их.
     """
     __tablename__ = "monthly_fixed_costs"
     __table_args__ = (
@@ -128,26 +116,24 @@ class MonthlyFixedCosts(Base):
     location_id = Column(Integer, ForeignKey("locations.id"), index=True, nullable=False)
 
     year = Column(Integer, nullable=False)
-    month = Column(Integer, nullable=False)  # 1-12
+    month = Column(Integer, nullable=False)
 
-    # Базовые постоянные расходы (авторасчёт)
-    rent = Column(Float, default=0.0)                 # Аренда
-    payroll = Column(Float, default=0.0)              # ФОТ
-    logistics = Column(Float, default=0.0)            # Логистика
-    sbp_commission = Column(Float, default=0.0)       # Комиссия Сбер (авто)
-    terminal_commission = Column(Float, default=0.0)  # Комиссия терминал (авто)
-    taxes = Column(Float, default=0.0)                # Налоги (авто)
-    other = Column(Float, default=0.0)                # Прочие (ручной ввод)
+    rent = Column(Float, default=0.0)
+    payroll = Column(Float, default=0.0)
+    logistics = Column(Float, default=0.0)
+    sbp_commission = Column(Float, default=0.0)
+    terminal_commission = Column(Float, default=0.0)
+    taxes = Column(Float, default=0.0)
+    other = Column(Float, default=0.0)
 
-    # Ручные оверрайды (если не None — перекрывают авторасчёт)
-    rent_manual = Column(Float, nullable=True)                 # Аренда вручную
-    payroll_manual = Column(Float, nullable=True)              # ФОТ вручную
-    logistics_manual = Column(Float, nullable=True)            # Логистика вручную
-    sbp_commission_manual = Column(Float, nullable=True)       # Комиссия Сбер вручную
-    terminal_commission_manual = Column(Float, nullable=True)  # Комиссия терминал вручную
-    vendista_service_manual = Column(Float, nullable=True)     # Обслуживание Vendista за локацию (ручное)
-    taxes_manual = Column(Float, nullable=True)                # Налоги вручную
-    other_manual = Column(Float, nullable=True)                # Прочие вручную
+    rent_manual = Column(Float, nullable=True)
+    payroll_manual = Column(Float, nullable=True)
+    logistics_manual = Column(Float, nullable=True)
+    sbp_commission_manual = Column(Float, nullable=True)
+    terminal_commission_manual = Column(Float, nullable=True)
+    vendista_service_manual = Column(Float, nullable=True)
+    taxes_manual = Column(Float, nullable=True)
+    other_manual = Column(Float, nullable=True)
 
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -157,7 +143,6 @@ class MonthlyFixedCosts(Base):
     def __repr__(self):
         return f"<MonthlyFixedCosts loc={self.location_id} {self.year}-{self.month}>"
 
-
 class CleaningReport(Base):
     """Отчет об уборке"""
     __tablename__ = "cleaning_reports"
@@ -166,29 +151,23 @@ class CleaningReport(Base):
     user_id = Column(Integer, index=True)
     location_id = Column(Integer, ForeignKey("locations.id"), index=True)
 
-    # Время
     start_time = Column(DateTime, nullable=True)
     end_time = Column(DateTime, nullable=True)
 
-    # Фотографии (сюда будем писать пути к файлам или идентификаторы)
     point_photo_before = Column(String(255), nullable=True)
     point_photo_after = Column(String(255), nullable=True)
     machine_inside_before = Column(String(255), nullable=True)
     machine_inside_after = Column(String(255), nullable=True)
 
-    # Основное фото отчёта из Telegram (file_id / unique_id)
     photo_file_id = Column(String(255), nullable=True)
     photo_unique_id = Column(String(255), nullable=True)
 
-    # Расходы
     supplies = Column(JSON, nullable=True)
     supply_costs = Column(JSON, nullable=True)
     total_cost = Column(Float, default=0.0)
 
-    # Оценка
     cleanliness_rating = Column(String(50), nullable=True)
 
-    # Служебные
     created_at = Column(DateTime, default=datetime.now, index=True)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -197,9 +176,7 @@ class CleaningReport(Base):
     def __repr__(self):
         return f"<Report #{self.id}>"
 
-
 # ============ СКЛАД ============
-
 
 class InventoryItem(Base):
     """
@@ -209,13 +186,13 @@ class InventoryItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), unique=True, index=True, nullable=False)
-    unit = Column(String(50), nullable=False)  # граммы, упаковки, бутылки и т.п.
+    unit = Column(String(50), nullable=False)
 
-    # Минимальный общий остаток на складе
     min_global_stock = Column(Float, default=0.0)
-
-    # Текущий общий остаток на складе
     global_stock = Column(Float, default=0.0)
+
+    purchase_price = Column(Float, nullable=True)
+    last_purchase_date = Column(DateTime, nullable=True)
 
     location_stocks = relationship(
         "LocationStock",
@@ -223,9 +200,14 @@ class InventoryItem(Base):
         cascade="all, delete-orphan",
     )
 
+    purchases = relationship(
+        "InventoryPurchase",
+        back_populates="item",
+        cascade="all, delete-orphan",
+    )
+
     def __repr__(self):
         return f"<InventoryItem: {self.name} ({self.unit})>"
-
 
 class LocationStock(Base):
     """
@@ -250,12 +232,29 @@ class LocationStock(Base):
     def __repr__(self):
         return f"<LocationStock: loc={self.location_id}, item={self.item_id}, stock={self.current_stock}>"
 
+class InventoryPurchase(Base):
+    """
+    История закупок: факт закупки N единиц по цене X.
+    Остатки сейчас не меняем, это только для цены/аналитики.
+    """
+    __tablename__ = "inventory_purchases"
+
+    id = Column(Integer, primary_key=True, index=True)
+    item_id = Column(Integer, ForeignKey("inventory_items.id"), index=True, nullable=False)
+
+    date = Column(DateTime, default=datetime.now, nullable=False)
+    quantity = Column(Float, nullable=False)
+    unit_cost = Column(Float, nullable=False)
+    total_cost = Column(Float, nullable=False)
+
+    item = relationship("InventoryItem", back_populates="purchases")
+
+    def __repr__(self):
+        return f"<InventoryPurchase item={self.item_id} qty={self.quantity} cost={self.unit_cost}>"
 
 # ============ ИНИЦИАЛИЗАЦИЯ ============
 
-
 def init_db():
-    """Создать таблицы и добавить локации"""
     print("🔧 Создание таблиц в SQLite...")
 
     Base.metadata.create_all(bind=engine)
@@ -284,7 +283,6 @@ def init_db():
         db.rollback()
     finally:
         db.close()
-
 
 if __name__ == "__main__":
     init_db()
